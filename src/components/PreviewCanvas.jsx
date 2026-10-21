@@ -7,7 +7,8 @@ import {
   Tablet, 
   Monitor, 
   Square, 
-  Crosshair 
+  Crosshair,
+  Printer
 } from 'lucide-react';
 import { renderProcessedCanvas, exportCanvasToBlob } from '../utils/imageResizer';
 
@@ -31,7 +32,8 @@ export default function PreviewCanvas({
   scaleMultiplier,
   sharpening,
   exportFormat,
-  exportQuality
+  exportQuality,
+  onOpenPrintSheet
 }) {
   const canvasRef = useRef(null);
   const containerRef = useRef(null);
@@ -239,6 +241,17 @@ export default function PreviewCanvas({
 
         {/* Action Buttons: Outlined Style */}
         <div className="flex items-center gap-2">
+          {onOpenPrintSheet && (
+            <button
+              onClick={onOpenPrintSheet}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-stone-50 text-stone-700 hover:text-stone-900 rounded-none text-xs font-medium border border-stone-300 transition"
+              title="Layout multiple copies on photo paper or PDF"
+            >
+              <Printer className="w-3.5 h-3.5 text-stone-600" />
+              <span className="hidden sm:inline">Print Sheet</span>
+            </button>
+          )}
+
           <button
             onClick={handleCopyClipboard}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-stone-50 text-stone-700 hover:text-stone-900 rounded-none text-xs font-medium border border-stone-300 transition"

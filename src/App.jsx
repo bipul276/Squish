@@ -12,6 +12,7 @@ import PipelineTunnel from './components/PipelineTunnel';
 import FormatConverter from './components/FormatConverter';
 import PixelResizer from './components/PixelResizer';
 import SizeReducer from './components/SizeReducer';
+import PrintSheetStudio from './components/PrintSheetStudio';
 import { PRESETS } from './utils/presets';
 import { SAMPLE_IMAGES } from './utils/sampleImages';
 import { calculateFitStats } from './utils/imageResizer';
@@ -341,6 +342,7 @@ export default function App() {
                 sharpening={sharpening}
                 exportFormat={exportFormat}
                 exportQuality={exportQuality}
+                onOpenPrintSheet={() => setActiveView('print')}
               />
             </div>
 
@@ -370,6 +372,7 @@ export default function App() {
           <PixelResizer
             sourceImage={sourceImage}
             imageMeta={imageMeta}
+            onOpenPrintSheet={() => setActiveView('print')}
             onApplyToStudio={(dim) => {
               setCustomDimensions(dim);
               setCurrentPreset({
@@ -384,6 +387,19 @@ export default function App() {
               });
               setActiveView('single');
             }}
+          />
+        )}
+
+        {/* PRINT SHEET STUDIO (Multi-Copy Physical Paper & PDF Generator) */}
+        {activeView === 'print' && (
+          <PrintSheetStudio
+            sourceImage={sourceImage}
+            imageMeta={imageMeta}
+            currentPreset={currentPreset}
+            fitMode={fitMode}
+            paddingBgColor={paddingBgColor}
+            onSelectPreset={setCurrentPreset}
+            onNavigate={setActiveView}
           />
         )}
 

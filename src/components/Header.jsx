@@ -10,7 +10,8 @@ import {
   SlidersHorizontal,
   ArrowRightLeft,
   Minimize2,
-  ChevronDown
+  ChevronDown,
+  Printer
 } from 'lucide-react';
 import SquishLogo from './SquishLogo';
 
@@ -45,6 +46,7 @@ export default function Header({
   }, []);
 
   const secondaryTools = [
+    { id: 'print', label: 'Multi-Copy Print Sheet', icon: <Printer className="w-3.5 h-3.5" /> },
     { id: 'converter', label: 'PNG ⇄ JPG Converter', icon: <ArrowRightLeft className="w-3.5 h-3.5" /> },
     { id: 'reducer', label: 'Adaptive Size Reducer', icon: <Minimize2 className="w-3.5 h-3.5" /> },
     { id: 'multi', label: 'Multi-Device Matrix', icon: <Layers className="w-3.5 h-3.5" /> },

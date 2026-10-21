@@ -20,7 +20,8 @@ const DPI_OPTIONS = [
 export default function PixelResizer({
   sourceImage,
   imageMeta,
-  onApplyToStudio
+  onApplyToStudio,
+  onOpenPrintSheet
 }) {
   const origW = sourceImage?.naturalWidth || sourceImage?.width || 1920;
   const origH = sourceImage?.naturalHeight || sourceImage?.height || 1080;
@@ -329,9 +330,22 @@ export default function PixelResizer({
 
           {/* Section 3: Quick Small Sizes & Document Presets */}
           <div className="space-y-2 pt-2 border-t border-stone-100">
-            <label className="block text-[10px] text-stone-500 uppercase tracking-wider font-semibold">
-              Passport & Small Document Presets
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="block text-[10px] text-stone-500 uppercase tracking-wider font-semibold">
+                Passport & Small Document Presets
+              </label>
+              {onOpenPrintSheet && (
+                <button
+                  type="button"
+                  onClick={onOpenPrintSheet}
+                  className="text-[10px] font-bold text-[#9b4d2b] hover:text-[#833f22] flex items-center gap-1 transition uppercase"
+                  title="Layout multiple copies on 4x6 or A4 sheet and export to PDF"
+                >
+                  <Printer className="w-3 h-3" />
+                  <span>Print Multi-Copy Sheet →</span>
+                </button>
+              )}
+            </div>
             <div className="grid grid-cols-2 gap-2">
               {[
                 { label: 'US Passport (2×2")', w: 600, h: 600, dpi: 300, sub: '51×51 mm' },
@@ -564,6 +578,18 @@ export default function PixelResizer({
             </div>
 
             <div className="flex items-center gap-2.5 w-full sm:w-auto">
+              {onOpenPrintSheet && (
+                <button
+                  type="button"
+                  onClick={onOpenPrintSheet}
+                  className="px-3.5 py-2 border border-stone-400 hover:border-stone-900 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold tracking-wider uppercase transition rounded-none flex items-center gap-1.5"
+                  title="Create multi-copy print sheet for 4x6 or A4 photo paper"
+                >
+                  <Printer className="w-3.5 h-3.5 text-stone-600" />
+                  <span className="hidden sm:inline">Print Sheet</span>
+                </button>
+              )}
+
               {onApplyToStudio && (
                 <button
                   onClick={() => onApplyToStudio({ width: pixelW, height: pixelH })}
