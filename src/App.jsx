@@ -256,6 +256,7 @@ export default function App() {
                       onTogglePresetSelection={handleTogglePresetSelection}
                       onSelectAllPresets={handleSelectAllPresets}
                       onDeselectAllPresets={handleDeselectAllPresets}
+                      onOpenPrintSheet={() => setActiveView('print')}
                     />
                   </div>
                 )}

@@ -46,7 +46,6 @@ export default function Header({
   }, []);
 
   const secondaryTools = [
-    { id: 'print', label: 'Multi-Copy Print Sheet', icon: <Printer className="w-3.5 h-3.5" /> },
     { id: 'converter', label: 'PNG ⇄ JPG Converter', icon: <ArrowRightLeft className="w-3.5 h-3.5" /> },
     { id: 'reducer', label: 'Adaptive Size Reducer', icon: <Minimize2 className="w-3.5 h-3.5" /> },
     { id: 'multi', label: 'Multi-Device Matrix', icon: <Layers className="w-3.5 h-3.5" /> },
@@ -88,7 +87,20 @@ export default function Header({
             <span className="hidden sm:inline">Studio</span>
           </button>
 
-          {/* 2. Pipeline Tunnel */}
+          {/* 2. Print Sheet */}
+          <button
+            onClick={() => { setActiveView('print'); setToolsDropdownOpen(false); }}
+            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition border-l border-stone-300 whitespace-nowrap ${
+              activeView === 'print'
+                ? 'bg-stone-900 text-white'
+                : 'bg-white text-stone-700 hover:text-stone-900 hover:bg-stone-50'
+            }`}
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Print Sheet</span>
+          </button>
+
+          {/* 3. Pipeline Tunnel */}
           <button
             onClick={() => { setActiveView('tunnel'); setToolsDropdownOpen(false); }}
             className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition border-l border-stone-300 whitespace-nowrap ${
@@ -101,7 +113,7 @@ export default function Header({
             <span className="hidden sm:inline">Tunnel</span>
           </button>
 
-          {/* 3. Pixel Resizer */}
+          {/* 4. Pixel Resizer */}
           <button
             onClick={() => { setActiveView('pixel'); setToolsDropdownOpen(false); }}
             className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition border-l border-stone-300 whitespace-nowrap ${
@@ -114,7 +126,7 @@ export default function Header({
             <span className="hidden md:inline">Pixel Resizer</span>
           </button>
 
-          {/* 4. Secondary Tools Dropdown */}
+          {/* 5. Secondary Tools Dropdown */}
           <div className="relative border-l border-stone-300" ref={dropdownRef}>
             <button
               onClick={() => setToolsDropdownOpen(!toolsDropdownOpen)}

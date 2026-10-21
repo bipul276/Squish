@@ -244,11 +244,11 @@ export default function PreviewCanvas({
           {onOpenPrintSheet && (
             <button
               onClick={onOpenPrintSheet}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-stone-50 text-stone-700 hover:text-stone-900 rounded-none text-xs font-medium border border-stone-300 transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-900 rounded-none text-xs font-semibold border border-stone-400 transition"
               title="Layout multiple copies on photo paper or PDF"
             >
-              <Printer className="w-3.5 h-3.5 text-stone-600" />
-              <span className="hidden sm:inline">Print Sheet</span>
+              <Printer className="w-3.5 h-3.5 text-stone-800" />
+              <span>Print Sheet</span>
             </button>
           )}
 

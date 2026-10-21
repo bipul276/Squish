@@ -11,7 +11,8 @@ import {
   Lock, 
   Unlock,
   Check,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Printer
 } from 'lucide-react';
 
 export default function PresetsSelector({
@@ -22,7 +23,8 @@ export default function PresetsSelector({
   selectedPresetIds,
   onTogglePresetSelection,
   onSelectAllPresets,
-  onDeselectAllPresets
+  onDeselectAllPresets,
+  onOpenPrintSheet
 }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -225,6 +227,28 @@ export default function PresetsSelector({
               </button>
             </div>
           </div>
+
+          {/* Quick Jump: Multi-Copy Print Sheet for Passports & IDs */}
+          {(selectedCategory === 'id-docs' || currentPreset?.category === 'id-docs') && onOpenPrintSheet && (
+            <div className="p-3 bg-[#9b4d2b]/10 border border-[#9b4d2b]/30 flex items-center justify-between gap-2 animate-in fade-in duration-100">
+              <div>
+                <div className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
+                  <Printer className="w-3.5 h-3.5 text-[#9b4d2b]" />
+                  <span>Print Multiple Passport Copies</span>
+                </div>
+                <div className="text-[10px] text-stone-600 mt-0.5">
+                  Print 6+ copies on 4×6" or A4 sheet with true-to-scale PDF & cut guides.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenPrintSheet}
+                className="px-3 py-1.5 bg-[#9b4d2b] hover:bg-[#833f22] text-white text-[10px] font-semibold uppercase tracking-wider transition shrink-0 whitespace-nowrap shadow-2xs"
+              >
+                Print Sheet →
+              </button>
+            </div>
+          )}
 
           {/* Presets List */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[340px] overflow-y-auto pr-1">
