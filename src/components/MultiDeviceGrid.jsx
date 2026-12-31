@@ -84,11 +84,14 @@ function MiniPreviewCanvas({ preset, sourceImage, fitMode, paddingBgType, paddin
     });
 
     const blob = await exportCanvasToBlob(rendered, 'image/png');
+    if (!blob) return;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `${preset.id}_${preset.width}x${preset.height}.png`;
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
 

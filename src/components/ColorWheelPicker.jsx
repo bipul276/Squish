@@ -54,12 +54,14 @@ const CLASSY_PALETTES = {
 export default function ColorWheelPicker({
   color,
   onChangeColor,
-  sourceImage
+  sourceImage,
+  title = 'Padding Color Wheel'
 }) {
   const [pickerMode, setPickerMode] = useState('wheel'); // 'wheel' | 'rect'
   const [activePalette, setActivePalette] = useState('cafe');
   const [copied, setCopied] = useState(false);
   const [hsv, setHsv] = useState(() => hexToHsv(color || '#f7f6f2'));
+  const [hexDraft, setHexDraft] = useState(() => (color || '#f7f6f2').replace(/^#/, '').toUpperCase());
 
   const wheelCanvasRef = useRef(null);
   const rectCanvasRef = useRef(null);
@@ -67,6 +69,7 @@ export default function ColorWheelPicker({
 
   useEffect(() => {
     if (color) {
+      setHexDraft(color.replace(/^#/, '').toUpperCase());
       setHsv(prev => {
         const currentHex = hsvToHex(prev.h, prev.s, prev.v);
         if (color.toLowerCase() !== currentHex.toLowerCase()) {
@@ -177,8 +180,8 @@ export default function ColorWheelPicker({
     const canvas = wheelCanvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const clientX = e.clientX || e.touches?.[0]?.clientX;
-    const clientY = e.clientY || e.touches?.[0]?.clientY;
+    const clientX = e.clientX ?? e.touches?.[0]?.clientX;
+    const clientY = e.clientY ?? e.touches?.[0]?.clientY;
     if (clientX === undefined || clientY === undefined) return;
 
     const x = clientX - rect.left;
@@ -204,8 +207,8 @@ export default function ColorWheelPicker({
     const canvas = rectCanvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const clientX = e.clientX || e.touches?.[0]?.clientX;
-    const clientY = e.clientY || e.touches?.[0]?.clientY;
+    const clientX = e.clientX ?? e.touches?.[0]?.clientX;
+    const clientY = e.clientY ?? e.touches?.[0]?.clientY;
     if (clientX === undefined || clientY === undefined) return;
 
     const s = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
@@ -246,18 +249,31 @@ export default function ColorWheelPicker({
   };
 
   const handleHexInput = (hexStr) => {
-    let clean = hexStr.trim();
-    if (!clean.startsWith('#')) clean = '#' + clean;
-    if (/^#[0-9A-Fa-f]{6}$/.test(clean)) {
-      onChangeColor(clean);
-      setHsv(hexToHsv(clean));
+    const sanitized = hexStr.replace(/[^0-9A-Fa-f]/g, '').toUpperCase().slice(0, 6);
+    setHexDraft(sanitized);
+    if (sanitized.length === 6) {
+      const fullHex = `#${sanitized.toLowerCase()}`;
+      onChangeColor(fullHex);
+      setHsv(hexToHsv(fullHex));
+    }
+  };
+
+  const handleHexBlur = () => {
+    if (hexDraft.length === 3) {
+      const expanded = `#${hexDraft.split('').map(c => c + c).join('').toLowerCase()}`;
+      onChangeColor(expanded);
+      setHsv(hexToHsv(expanded));
+      setHexDraft(expanded.replace('#', '').toUpperCase());
+    } else if (hexDraft.length !== 6) {
+      setHexDraft((color || '#f7f6f2').replace(/^#/, '').toUpperCase());
     }
   };
 
   const copyHex = () => {
-    navigator.clipboard.writeText(color);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
+    navigator.clipboard?.writeText(color).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    }).catch(() => {});
   };
 
   return (
@@ -266,7 +282,7 @@ export default function ColorWheelPicker({
       {/* Top Header */}
       <div className="flex items-center justify-between pb-2 border-b border-stone-200">
         <span className="text-[11px] font-bold tracking-widest uppercase text-stone-700">
-          Padding Color Wheel
+          {title}
         </span>
 
         <div className="flex items-center gap-1.5">
@@ -384,9 +400,10 @@ export default function ColorWheelPicker({
           <span className="text-stone-400 font-mono text-xs select-none mr-1">#</span>
           <input
             type="text"
-            value={color.replace(/^#/, '').toUpperCase()}
+            value={hexDraft}
             onChange={(e) => handleHexInput(e.target.value)}
-            maxLength={6}
+            onBlur={handleHexBlur}
+            maxLength={7}
             className="w-full bg-transparent text-xs text-stone-900 font-mono uppercase focus:outline-hidden tracking-wider font-bold"
             placeholder="FFFFFF"
           />

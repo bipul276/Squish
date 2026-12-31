@@ -10,7 +10,9 @@ import {
   ChevronUp, 
   Sparkles,
   Scaling,
-  Crop
+  Crop,
+  ArrowLeftRight,
+  AlertTriangle
 } from 'lucide-react';
 import { 
   PAPER_PRESETS, 
@@ -22,45 +24,135 @@ import {
 } from '../utils/printSheetGenerator';
 import { exportCanvasToBlob } from '../utils/imageResizer';
 
+function resolveInitialSheetConfig(preset) {
+  const fallback = {
+    paperId: '4x6',
+    photoId: 'passport-schengen',
+    unit: 'mm',
+    widthMm: 35.0,
+    heightMm: 45.0,
+    copies: 6
+  };
+  if (!preset) return fallback;
+
+  const directMap = {
+    'passport-us': 'passport-us',
+    'passport-schengen-eu': 'passport-schengen',
+    'passport-india-portal': 'passport-schengen',
+    'passport-india': 'passport-india',
+    'passport-canada': 'passport-canada',
+    'visa-china': 'visa-china',
+    'visa-japan': 'visa-japan',
+    'id-cr80': 'id-cr80',
+    'photo-wallet': 'photo-wallet',
+    'photo-stamp': 'photo-stamp',
+    'print-4x6': 'photo-4x6',
+    'print-5x7': 'photo-5x7'
+  };
+
+  if (directMap[preset.id]) {
+    const found = PHOTO_SIZE_PRESETS.find(p => p.id === directMap[preset.id]);
+    if (found) {
+      return {
+        paperId: preset.id === 'print-5x7' ? '5x7' : '4x6',
+        photoId: found.id,
+        unit: found.unit || 'mm',
+        widthMm: found.widthMm,
+        heightMm: found.heightMm,
+        copies: found.defaultCopies ?? 6
+      };
+    }
+  }
+
+  if (preset.id === 'print-a4') {
+    return {
+      paperId: 'a4',
+      photoId: 'custom',
+      unit: 'mm',
+      widthMm: 210.0,
+      heightMm: 297.0,
+      copies: 1
+    };
+  }
+
+  if (preset.id === 'print-letter') {
+    return {
+      paperId: 'letter',
+      photoId: 'custom',
+      unit: 'in',
+      widthMm: 215.9,
+      heightMm: 279.4,
+      copies: 1
+    };
+  }
+
+  if (preset.id === 'custom' && preset.width && preset.height) {
+    const dpi = preset.dpi || 300;
+    const wMm = Number(((preset.width / dpi) * 25.4).toFixed(1));
+    const hMm = Number(((preset.height / dpi) * 25.4).toFixed(1));
+    const matched = PHOTO_SIZE_PRESETS.find(p =>
+      p.id !== 'custom' &&
+      ((Math.abs(p.widthMm - wMm) < 0.8 && Math.abs(p.heightMm - hMm) < 0.8) ||
+       (Math.abs(p.widthMm - hMm) < 0.8 && Math.abs(p.heightMm - wMm) < 0.8))
+    );
+    const isLargePrint = Math.max(wMm, hMm) >= 80;
+    return {
+      paperId: matched?.id === 'photo-5x7' ? '5x7' : '4x6',
+      photoId: matched ? matched.id : 'custom',
+      unit: matched?.unit || (preset.name?.includes('"') ? 'in' : 'mm'),
+      widthMm: wMm,
+      heightMm: hMm,
+      copies: isLargePrint ? 1 : (matched?.defaultCopies ?? 4)
+    };
+  }
+
+  return fallback;
+}
+
+function formatPhotoDim(mm, unit) {
+  if (unit === 'in') return (mm / 25.4).toFixed(2);
+  return String(Number(mm.toFixed(1)));
+}
+
 export default function PrintSheetStudio({
   sourceImage,
   imageMeta: _imageMeta,
   currentPreset,
   fitMode: initialFitMode = 'pad',
   paddingBgColor = '#ffffff',
+  focalX = 0.5,
+  focalY = 0.5,
+  zoom = 1.0,
   onSelectPreset: _onSelectPreset,
   onNavigate: _onNavigate
 }) {
+  const initialConfig = useMemo(() => resolveInitialSheetConfig(currentPreset), [currentPreset]);
+
   // 1. PAPER SELECTION
-  const [selectedPaperId, setSelectedPaperId] = useState('4x6'); // 4x6" is standard photo paper
+  const [selectedPaperId, setSelectedPaperId] = useState(initialConfig.paperId);
   const [orientation, setOrientation] = useState('auto'); // 'auto' | 'landscape' | 'portrait'
   const [alignment, setAlignment] = useState('top-left'); // 'top-left' (paper saver standard) | 'top-center' | 'center'
   const [customPaperW, setCustomPaperW] = useState(101.6);
   const [customPaperH, setCustomPaperH] = useState(152.4);
+  const [customPaperWDraft, setCustomPaperWDraft] = useState('101.6');
+  const [customPaperHDraft, setCustomPaperHDraft] = useState('152.4');
 
   // 2. PHOTO DIMENSION & PRESET
-  // Detect if currentPreset matches a known passport spec
-  const initialPhotoPreset = useMemo(() => {
-    if (currentPreset?.id === 'passport-us') return 'passport-us';
-    if (currentPreset?.id === 'passport-schengen-eu' || currentPreset?.id === 'passport-india-portal') return 'passport-schengen';
-    if (currentPreset?.id === 'passport-india') return 'passport-india';
-    if (currentPreset?.id === 'passport-canada') return 'passport-canada';
-    if (currentPreset?.id === 'visa-china') return 'visa-china';
-    if (currentPreset?.id === 'visa-japan') return 'visa-japan';
-    if (currentPreset?.id === 'photo-wallet') return 'photo-wallet';
-    if (currentPreset?.id === 'photo-stamp') return 'photo-stamp';
-    return 'passport-schengen'; // default 35x45mm (user's requested 6 passport photos)
-  }, [currentPreset]);
-
-  const [selectedPhotoId, setSelectedPhotoId] = useState(initialPhotoPreset);
-  const [dimensionUnit, setDimensionUnit] = useState('mm'); // 'mm' | 'in'
-  const [photoWidthMm, setPhotoWidthMm] = useState(35.0);
-  const [photoHeightMm, setPhotoHeightMm] = useState(45.0);
+  const [photoFilter, setPhotoFilter] = useState('all'); // 'all' | 'photo' | 'id'
+  const [selectedPhotoId, setSelectedPhotoId] = useState(initialConfig.photoId);
+  const [dimensionUnit, setDimensionUnit] = useState(initialConfig.unit); // 'mm' | 'in'
+  const [photoWidthMm, setPhotoWidthMm] = useState(initialConfig.widthMm);
+  const [photoHeightMm, setPhotoHeightMm] = useState(initialConfig.heightMm);
+  const [widthInput, setWidthInput] = useState(() => formatPhotoDim(initialConfig.widthMm, initialConfig.unit));
+  const [heightInput, setHeightInput] = useState(() => formatPhotoDim(initialConfig.heightMm, initialConfig.unit));
 
   // 3. COPIES & SPACING
-  const [copies, setCopies] = useState(6); // Default 6 copies per user's prompt!
+  const [copies, setCopies] = useState(initialConfig.copies);
+  const [copiesDraft, setCopiesDraft] = useState(() => String(initialConfig.copies));
   const [marginMm, setMarginMm] = useState(4); // 4 mm margin
+  const [marginDraft, setMarginDraft] = useState('4');
   const [gapMm, setGapMm] = useState(2.5); // 2.5 mm gap between photos
+  const [gapDraft, setGapDraft] = useState('2.5');
   const [cutGuides, setCutGuides] = useState('dashed'); // 'dashed' | 'corner' | 'border' | 'none'
   const [showPhotoBorder, setShowPhotoBorder] = useState(true);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -77,14 +169,47 @@ export default function PrintSheetStudio({
   const [isExportingImage, setIsExportingImage] = useState(false);
   const [sheetMetrics, setSheetMetrics] = useState(null);
 
-  // Sync photo dimensions when preset changes
+  // Sync draft text inputs when unit or numeric dimensions change programmatically
   useEffect(() => {
-    const preset = PHOTO_SIZE_PRESETS.find(p => p.id === selectedPhotoId);
-    if (preset && preset.id !== 'custom') {
+    setWidthInput(formatPhotoDim(photoWidthMm, dimensionUnit));
+    setHeightInput(formatPhotoDim(photoHeightMm, dimensionUnit));
+  }, [photoWidthMm, photoHeightMm, dimensionUnit]);
+
+  useEffect(() => {
+    setCopiesDraft(String(copies));
+  }, [copies]);
+
+  // Select photo preset explicitly without clobbering manual swaps/edits
+  const handleSelectPhotoPreset = (preset) => {
+    setSelectedPhotoId(preset.id);
+    if (preset.id !== 'custom') {
       setPhotoWidthMm(preset.widthMm);
       setPhotoHeightMm(preset.heightMm);
+      if (preset.unit) setDimensionUnit(preset.unit);
+      if (preset.defaultCopies) {
+        setCopies(preset.defaultCopies);
+      }
     }
-  }, [selectedPhotoId]);
+  };
+
+  const handleSwapPhotoDimensions = () => {
+    setPhotoWidthMm(photoHeightMm);
+    setPhotoHeightMm(photoWidthMm);
+    if (selectedPhotoId === 'custom') return;
+    // Keep selection badge informative or mark custom if dimensions swapped
+  };
+
+  const handleMatchPaperSize = () => {
+    setSelectedPhotoId('custom');
+    setPhotoWidthMm(activePaper.widthMm);
+    setPhotoHeightMm(activePaper.heightMm);
+    setCopies(1);
+  };
+
+  const filteredPhotoPresets = useMemo(() => {
+    if (photoFilter === 'all') return PHOTO_SIZE_PRESETS;
+    return PHOTO_SIZE_PRESETS.filter(p => p.category === photoFilter || p.category === 'custom');
+  }, [photoFilter]);
 
   // Compute paper dimensions in mm
   const activePaper = useMemo(() => {
@@ -114,6 +239,13 @@ export default function PrintSheetStudio({
     });
   }, [activePaper, orientation, photoWidthMm, photoHeightMm, marginMm, gapMm, copies, alignment]);
 
+  // Keep copies state clamped within the active sheet's capacity
+  useEffect(() => {
+    if (copies > layout.maxCapacity) {
+      setCopies(Math.max(1, layout.maxCapacity));
+    }
+  }, [copies, layout.maxCapacity]);
+
   // Draw Live Preview Sheet on Canvas
   useEffect(() => {
     if (!sourceImage || !previewCanvasRef.current) return;
@@ -130,6 +262,9 @@ export default function PrintSheetStudio({
             fitMode,
             paddingBgColor,
             sharpening: 'subtle',
+            focalX,
+            focalY,
+            zoom,
             cutGuides,
             showPhotoBorder,
             dpi: 150 // 150 DPI for snappy 60fps UI preview, 300 DPI for export/print
@@ -160,7 +295,7 @@ export default function PrintSheetStudio({
       isMounted = false;
       clearTimeout(timer);
     };
-  }, [sourceImage, layout, fitMode, paddingBgColor, cutGuides, showPhotoBorder]);
+  }, [sourceImage, layout, fitMode, paddingBgColor, focalX, focalY, zoom, cutGuides, showPhotoBorder]);
 
   // Auto-Fill Page Handler
   const handleFillPage = () => {
@@ -185,6 +320,9 @@ export default function PrintSheetStudio({
           fitMode,
           paddingBgColor,
           sharpening: 'subtle',
+          focalX,
+          focalY,
+          zoom,
           cutGuides,
           showPhotoBorder,
           dpi: 300
@@ -251,8 +389,6 @@ export default function PrintSheetStudio({
         return;
       }
 
-      const orientationStyle = sheetLayout.effectiveOrientation === 'landscape' ? 'landscape' : 'portrait';
-
       frameDoc.open();
       frameDoc.write(`
         <!DOCTYPE html>
@@ -261,7 +397,7 @@ export default function PrintSheetStudio({
             <title>Squish Print Sheet — ${sheetLayout.actualCopies}x Photos</title>
             <style>
               @page {
-                size: ${sheetLayout.paperWidthMm}mm ${sheetLayout.paperHeightMm}mm ${orientationStyle};
+                size: ${sheetLayout.paperWidthMm}mm ${sheetLayout.paperHeightMm}mm;
                 margin: 0;
               }
               * {
@@ -270,8 +406,8 @@ export default function PrintSheetStudio({
                 box-sizing: border-box;
               }
               html, body {
-                width: 100%;
-                height: 100%;
+                width: ${sheetLayout.paperWidthMm}mm;
+                height: ${sheetLayout.paperHeightMm}mm;
                 background: #ffffff;
                 overflow: hidden;
                 -webkit-print-color-adjust: exact;
@@ -281,7 +417,8 @@ export default function PrintSheetStudio({
                 width: ${sheetLayout.paperWidthMm}mm;
                 height: ${sheetLayout.paperHeightMm}mm;
                 display: block;
-                image-rendering: -webkit-optimize-contrast;
+                page-break-inside: avoid;
+                break-inside: avoid;
               }
             </style>
           </head>
@@ -323,8 +460,6 @@ export default function PrintSheetStudio({
       return;
     }
 
-    const orientationStyle = sheetLayout.effectiveOrientation === 'landscape' ? 'landscape' : 'portrait';
-
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
@@ -332,7 +467,7 @@ export default function PrintSheetStudio({
           <title>Squish Print Sheet — ${sheetLayout.actualCopies}x Photos</title>
           <style>
             @page {
-              size: ${sheetLayout.paperWidthMm}mm ${sheetLayout.paperHeightMm}mm ${orientationStyle};
+              size: ${sheetLayout.paperWidthMm}mm ${sheetLayout.paperHeightMm}mm;
               margin: 0;
             }
             * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -433,6 +568,9 @@ export default function PrintSheetStudio({
           fitMode,
           paddingBgColor,
           sharpening: 'subtle',
+          focalX,
+          focalY,
+          zoom,
           cutGuides,
           showPhotoBorder,
           photoPresetName: photoPresetObj?.name || 'Custom Photo'
@@ -440,10 +578,13 @@ export default function PrintSheetStudio({
       });
 
       const paperName = activePaper.shortName.replace(/[^a-zA-Z0-9]/g, '_');
-      const filename = `Squish_PrintSheet_${paperName}_${layout.actualCopies}copies_${photoWidthMm}x${photoHeightMm}mm.pdf`;
+      const wLabel = Number(photoWidthMm.toFixed(1));
+      const hLabel = Number(photoHeightMm.toFixed(1));
+      const filename = `Squish_PrintSheet_${paperName}_${layout.actualCopies}copies_${wLabel}x${hLabel}mm.pdf`;
       doc.save(filename);
     } catch (err) {
       console.error('PDF generation error:', err);
+      setPrintFeedback({ type: 'error', message: 'Failed to generate PDF sheet. Try lowering sheet dimensions or switching browser.' });
     } finally {
       setIsGeneratingPdf(false);
     }
@@ -462,6 +603,9 @@ export default function PrintSheetStudio({
           fitMode,
           paddingBgColor,
           sharpening: 'subtle',
+          focalX,
+          focalY,
+          zoom,
           cutGuides,
           showPhotoBorder,
           dpi: 300
@@ -469,6 +613,7 @@ export default function PrintSheetStudio({
       });
 
       const blob = await exportCanvasToBlob(fullCanvas, 'image/jpeg', 0.98);
+      if (!blob) throw new Error('Image canvas export returned empty blob');
       const paperName = activePaper.shortName.replace(/[^a-zA-Z0-9]/g, '_');
       const filename = `Squish_PrintSheet_${paperName}_${layout.actualCopies}copies_300DPI.jpg`;
 
@@ -482,6 +627,7 @@ export default function PrintSheetStudio({
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Image export failed:', err);
+      setPrintFeedback({ type: 'error', message: 'Could not export 300 DPI image. Sheet dimensions may exceed browser canvas limits.' });
     } finally {
       setIsExportingImage(false);
     }
@@ -514,7 +660,7 @@ export default function PrintSheetStudio({
           <div>
             <div className="flex justify-between items-center mb-2">
               <label className="text-[10px] text-stone-500 uppercase tracking-wider font-semibold">
-                Paper Size (Target Sheet)
+                1. Paper Size (Printer Sheet)
               </label>
               <span className="text-[10px] text-stone-500 font-mono">
                 {layout.paperWidthMm} × {layout.paperHeightMm} mm
@@ -549,9 +695,18 @@ export default function PrintSheetStudio({
                   <input
                     type="number"
                     min="10"
+                    max="2000"
                     step="1"
-                    value={customPaperW}
-                    onChange={(e) => setCustomPaperW(parseFloat(e.target.value) || 100)}
+                    value={customPaperWDraft}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setCustomPaperWDraft(raw);
+                      const val = parseFloat(raw);
+                      if (Number.isFinite(val) && val >= 10 && val <= 2000) {
+                        setCustomPaperW(val);
+                      }
+                    }}
+                    onBlur={() => setCustomPaperWDraft(String(customPaperW))}
                     className="w-full bg-white border border-stone-400 rounded-none px-3 py-1.5 text-xs text-stone-900 font-mono font-bold focus:outline-hidden focus:border-stone-900"
                   />
                 </div>
@@ -562,9 +717,18 @@ export default function PrintSheetStudio({
                   <input
                     type="number"
                     min="10"
+                    max="2000"
                     step="1"
-                    value={customPaperH}
-                    onChange={(e) => setCustomPaperH(parseFloat(e.target.value) || 150)}
+                    value={customPaperHDraft}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setCustomPaperHDraft(raw);
+                      const val = parseFloat(raw);
+                      if (Number.isFinite(val) && val >= 10 && val <= 2000) {
+                        setCustomPaperH(val);
+                      }
+                    }}
+                    onBlur={() => setCustomPaperHDraft(String(customPaperH))}
                     className="w-full bg-white border border-stone-400 rounded-none px-3 py-1.5 text-xs text-stone-900 font-mono font-bold focus:outline-hidden focus:border-stone-900"
                   />
                 </div>
@@ -632,13 +796,30 @@ export default function PrintSheetStudio({
             </div>
           </div>
 
-          {/* Photo Size Selection (Passports & IDs) */}
+          {/* Photo Size Selection (Postcards, Photo Prints & Passports/IDs) */}
           <div className="pt-2 border-t border-stone-200">
-            <div className="flex justify-between items-center mb-2">
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
               <label className="text-[10px] text-stone-500 uppercase tracking-wider font-semibold">
-                Photo Specification / Document
+                2. Print Photo Size (Each Photo)
               </label>
               <div className="flex items-center gap-1.5 text-[10px] font-mono">
+                <button
+                  type="button"
+                  onClick={handleSwapPhotoDimensions}
+                  className="px-1.5 py-0.5 border border-stone-300 bg-white hover:border-stone-900 text-stone-700 flex items-center gap-1"
+                  title="Swap photo width and height (e.g. 4×6 portrait ⇄ 6×4 landscape)"
+                >
+                  <ArrowLeftRight className="w-2.5 h-2.5" />
+                  <span>Swap</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleMatchPaperSize}
+                  className="px-1.5 py-0.5 border border-stone-300 bg-white hover:border-stone-900 text-stone-700"
+                  title="Print 1 full-sheet photo matching the selected paper size"
+                >
+                  Full Sheet
+                </button>
                 <button
                   onClick={() => setDimensionUnit('mm')}
                   className={`px-1.5 py-0.5 border ${dimensionUnit === 'mm' ? 'bg-stone-900 text-white border-stone-900 font-bold' : 'bg-white border-stone-300 text-stone-600'}`}
@@ -654,11 +835,33 @@ export default function PrintSheetStudio({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
-              {PHOTO_SIZE_PRESETS.map(preset => (
+            {/* Category Filter for Photo Size */}
+            <div className="flex items-center gap-1 mb-2">
+              {[
+                { id: 'all', label: 'All Sizes' },
+                { id: 'photo', label: 'Postcard & Photo' },
+                { id: 'id', label: 'Passports & IDs' }
+              ].map(f => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setPhotoFilter(f.id)}
+                  className={`px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider border transition ${
+                    photoFilter === f.id
+                      ? 'bg-stone-800 text-white border-stone-800'
+                      : 'bg-stone-50 text-stone-600 border-stone-300 hover:border-stone-600'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 max-h-52 overflow-y-auto pr-1">
+              {filteredPhotoPresets.map(preset => (
                 <button
                   key={preset.id}
-                  onClick={() => setSelectedPhotoId(preset.id)}
+                  onClick={() => handleSelectPhotoPreset(preset)}
                   className={`p-2 border text-left transition rounded-none ${
                     selectedPhotoId === preset.id
                       ? 'bg-stone-900 text-white border-stone-900'
@@ -683,13 +886,19 @@ export default function PrintSheetStudio({
                 </label>
                 <input
                   type="number"
+                  min="0.1"
                   step={dimensionUnit === 'in' ? '0.05' : '1'}
-                  value={dimensionUnit === 'in' ? (photoWidthMm / 25.4).toFixed(2) : photoWidthMm}
+                  value={widthInput}
                   onChange={(e) => {
-                    const val = parseFloat(e.target.value) || 1;
-                    setPhotoWidthMm(dimensionUnit === 'in' ? inToMm(val) : val);
-                    setSelectedPhotoId('custom');
+                    const raw = e.target.value;
+                    setWidthInput(raw);
+                    const val = parseFloat(raw);
+                    if (Number.isFinite(val) && val > 0) {
+                      setPhotoWidthMm(dimensionUnit === 'in' ? inToMm(val) : val);
+                      setSelectedPhotoId('custom');
+                    }
                   }}
+                  onBlur={() => setWidthInput(formatPhotoDim(photoWidthMm, dimensionUnit))}
                   className="w-full bg-white border border-stone-400 rounded-none px-3 py-1.5 text-xs text-stone-900 font-mono font-bold focus:outline-hidden focus:border-stone-900 focus:ring-1 focus:ring-stone-900"
                 />
               </div>
@@ -699,16 +908,66 @@ export default function PrintSheetStudio({
                 </label>
                 <input
                   type="number"
+                  min="0.1"
                   step={dimensionUnit === 'in' ? '0.05' : '1'}
-                  value={dimensionUnit === 'in' ? (photoHeightMm / 25.4).toFixed(2) : photoHeightMm}
+                  value={heightInput}
                   onChange={(e) => {
-                    const val = parseFloat(e.target.value) || 1;
-                    setPhotoHeightMm(dimensionUnit === 'in' ? inToMm(val) : val);
-                    setSelectedPhotoId('custom');
+                    const raw = e.target.value;
+                    setHeightInput(raw);
+                    const val = parseFloat(raw);
+                    if (Number.isFinite(val) && val > 0) {
+                      setPhotoHeightMm(dimensionUnit === 'in' ? inToMm(val) : val);
+                      setSelectedPhotoId('custom');
+                    }
                   }}
+                  onBlur={() => setHeightInput(formatPhotoDim(photoHeightMm, dimensionUnit))}
                   className="w-full bg-white border border-stone-400 rounded-none px-3 py-1.5 text-xs text-stone-900 font-mono font-bold focus:outline-hidden focus:border-stone-900 focus:ring-1 focus:ring-stone-900"
                 />
               </div>
+            </div>
+          </div>
+
+          {/* Framing Mode: Quick Switch */}
+          <div className="pt-2 border-t border-stone-200">
+            <label className="block text-[10px] text-stone-500 uppercase tracking-wider font-semibold mb-2">
+              Photo Framing Mode
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setFitMode('pad')}
+                className={`p-2 border text-left transition rounded-none ${
+                  fitMode === 'pad'
+                    ? 'bg-stone-900 text-white border-stone-900'
+                    : 'bg-white border-stone-300 text-stone-700 hover:border-stone-900'
+                }`}
+              >
+                <div className="text-xs font-bold uppercase flex items-center gap-1.5">
+                  <Scaling className="w-3.5 h-3.5" />
+                  <span>Padding (Fit)</span>
+                </div>
+                <div className={`text-[9px] mt-0.5 ${fitMode === 'pad' ? 'text-stone-300' : 'text-stone-400'}`}>
+                  100% photo preservation
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFitMode('crop')}
+                className={`p-2 border text-left transition rounded-none ${
+                  fitMode === 'crop'
+                    ? 'bg-stone-900 text-white border-stone-900'
+                    : 'bg-white border-stone-300 text-stone-700 hover:border-stone-900'
+                }`}
+              >
+                <div className="text-xs font-bold uppercase flex items-center gap-1.5">
+                  <Crop className="w-3.5 h-3.5" />
+                  <span>Smart Crop (Fill)</span>
+                </div>
+                <div className={`text-[9px] mt-0.5 ${fitMode === 'crop' ? 'text-stone-300' : 'text-stone-400'}`}>
+                  Fills exact print frame
+                </div>
+              </button>
             </div>
           </div>
 
@@ -747,8 +1006,16 @@ export default function PrintSheetStudio({
                   type="number"
                   min="1"
                   max={layout.maxCapacity}
-                  value={copies}
-                  onChange={(e) => setCopies(Math.max(1, Math.min(layout.maxCapacity, parseInt(e.target.value, 10) || 1)))}
+                  value={copiesDraft}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setCopiesDraft(raw);
+                    const parsed = parseInt(raw, 10);
+                    if (Number.isFinite(parsed) && parsed >= 1) {
+                      setCopies(Math.min(layout.maxCapacity, parsed));
+                    }
+                  }}
+                  onBlur={() => setCopiesDraft(String(copies))}
                   className="w-12 h-8 text-center text-xs font-mono font-bold text-stone-900 focus:outline-hidden"
                 />
                 <button
@@ -836,8 +1103,17 @@ export default function PrintSheetStudio({
                       type="number"
                       min="0"
                       max="30"
-                      value={marginMm}
-                      onChange={(e) => setMarginMm(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                      step="0.5"
+                      value={marginDraft}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setMarginDraft(raw);
+                        const val = parseFloat(raw);
+                        if (Number.isFinite(val) && val >= 0 && val <= 30) {
+                          setMarginMm(val);
+                        }
+                      }}
+                      onBlur={() => setMarginDraft(String(marginMm))}
                       className="w-full bg-white border border-stone-400 rounded-none px-3 py-1.5 text-xs text-stone-900 font-mono font-bold"
                     />
                   </div>
@@ -849,8 +1125,17 @@ export default function PrintSheetStudio({
                       type="number"
                       min="0"
                       max="20"
-                      value={gapMm}
-                      onChange={(e) => setGapMm(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                      step="0.5"
+                      value={gapDraft}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setGapDraft(raw);
+                        const val = parseFloat(raw);
+                        if (Number.isFinite(val) && val >= 0 && val <= 20) {
+                          setGapMm(val);
+                        }
+                      }}
+                      onBlur={() => setGapDraft(String(gapMm))}
                       className="w-full bg-white border border-stone-400 rounded-none px-3 py-1.5 text-xs text-stone-900 font-mono font-bold"
                     />
                   </div>
@@ -873,48 +1158,6 @@ export default function PrintSheetStudio({
                     </span>
                   </div>
                 </label>
-
-                {/* Fitting Mode */}
-                <div>
-                  <label className="block text-[10px] text-stone-500 uppercase tracking-wider font-semibold mb-1.5">
-                    Photo Framing Mode
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      onClick={() => setFitMode('pad')}
-                      className={`p-2 border text-left transition rounded-none ${
-                        fitMode === 'pad'
-                          ? 'bg-stone-900 text-white border-stone-900'
-                          : 'bg-white border-stone-300 text-stone-700 hover:border-stone-900'
-                      }`}
-                    >
-                      <div className="text-xs font-bold uppercase flex items-center gap-1.5">
-                        <Scaling className="w-3.5 h-3.5" />
-                        <span>Padding (Fit)</span>
-                      </div>
-                      <div className={`text-[9px] mt-0.5 ${fitMode === 'pad' ? 'text-stone-300' : 'text-stone-400'}`}>
-                        100% photo preservation
-                      </div>
-                    </button>
-
-                    <button
-                      onClick={() => setFitMode('crop')}
-                      className={`p-2 border text-left transition rounded-none ${
-                        fitMode === 'crop'
-                          ? 'bg-stone-900 text-white border-stone-900'
-                          : 'bg-white border-stone-300 text-stone-700 hover:border-stone-900'
-                      }`}
-                    >
-                      <div className="text-xs font-bold uppercase flex items-center gap-1.5">
-                        <Crop className="w-3.5 h-3.5" />
-                        <span>Smart Crop</span>
-                      </div>
-                      <div className={`text-[9px] mt-0.5 ${fitMode === 'crop' ? 'text-stone-300' : 'text-stone-400'}`}>
-                        Fills exact passport frame
-                      </div>
-                    </button>
-                  </div>
-                </div>
 
               </div>
             )}
@@ -952,13 +1195,29 @@ export default function PrintSheetStudio({
 
             <div className="flex items-center gap-3 font-mono text-[11px]">
               <span className="text-stone-500 hidden sm:inline">
-                Photo: <strong>{photoWidthMm}×{photoHeightMm} mm</strong>
+                Photo: <strong>{Number(photoWidthMm.toFixed(1))}×{Number(photoHeightMm.toFixed(1))} mm</strong>
+                {' '}({(photoWidthMm / 25.4).toFixed(2)}×{(photoHeightMm / 25.4).toFixed(2)}&quot;)
               </span>
               <span className="px-2 py-0.5 bg-stone-100 border border-stone-300 text-stone-900 text-[10px] font-bold uppercase">
                 {layout.effectiveOrientation}
               </span>
             </div>
           </div>
+
+          {layout.isOverflowing && (
+            <div className="mt-3 p-2.5 bg-amber-50 border border-amber-300 text-amber-950 text-[11px] flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>
+                Selected photo ({Number(photoWidthMm.toFixed(1))}×{Number(photoHeightMm.toFixed(1))} mm) is larger than {activePaper.shortName} ({layout.paperWidthMm}×{layout.paperHeightMm} mm). Select a larger sheet like A4 or US Letter.
+              </span>
+            </div>
+          )}
+
+          {layout.isBorderlessAdjusted && (
+            <div className="mt-3 px-3 py-1.5 bg-stone-100 border border-stone-300 text-stone-700 text-[10px] font-mono">
+              Borderless full-sheet fit active (margin auto-adjusted to {Number(layout.effectiveMarginX.toFixed(1))}×{Number(layout.effectiveMarginY.toFixed(1))} mm for 100% true scale).
+            </div>
+          )}
 
           {/* Canvas Display Stage (Physical Paper Sheet Representation) */}
           <div className="flex-1 flex items-center justify-center p-6 bg-[#eae7de] border border-stone-300 min-h-[460px] my-4 relative overflow-hidden select-none">
@@ -1011,19 +1270,19 @@ export default function PrintSheetStudio({
           )}
 
           {/* Action CTAs: Direct Print + PDF Download + 300DPI Kiosk Image */}
-          <div className="pt-3 border-t border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="pt-3 border-t border-stone-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             
-            <div className="text-[11px] text-stone-500 font-mono">
+            <div className="text-[11px] text-stone-500 font-mono min-w-0">
               Sheet: {layout.paperWidthMm}×{layout.paperHeightMm} mm • {layout.actualCopies} of {layout.maxCapacity} slots filled {sheetMetrics && `• ${sheetMetrics.pxWidth}×${sheetMetrics.pxHeight} px @ 300 DPI`}
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto shrink-0">
               
               {/* Option A: Print Directly (Browser / Physical Printer / Save as PDF) */}
               <button
                 onClick={handlePrintDirect}
                 disabled={isRendering || isPrinting || !sourceImage}
-                className="flex-1 sm:flex-none px-4 py-2.5 bg-stone-900 hover:bg-black text-white rounded-none text-xs font-semibold tracking-wider uppercase transition flex items-center justify-center gap-2 shadow-xs active:scale-98 disabled:opacity-50"
+                className="flex-1 sm:flex-none px-4 py-2.5 bg-stone-900 hover:bg-black text-white rounded-none text-xs font-semibold tracking-wider uppercase transition flex items-center justify-center gap-2 shadow-xs active:scale-98 disabled:opacity-50 whitespace-nowrap"
                 title="Open system print dialog to select physical printer or 'Save as PDF'"
               >
                 {isPrinting ? (
@@ -1043,7 +1302,7 @@ export default function PrintSheetStudio({
               <button
                 onClick={handleDownloadPDF}
                 disabled={isRendering || isGeneratingPdf || isPrinting || !sourceImage}
-                className="flex-1 sm:flex-none px-5 py-2.5 bg-[#9b4d2b] hover:bg-[#833f22] text-white border border-[#9b4d2b] rounded-none text-xs font-semibold tracking-wider uppercase transition flex items-center justify-center gap-1.5 shadow-xs active:scale-98 disabled:opacity-50"
+                className="flex-1 sm:flex-none px-4 py-2.5 bg-[#9b4d2b] hover:bg-[#833f22] text-white border border-[#9b4d2b] rounded-none text-xs font-semibold tracking-wider uppercase transition flex items-center justify-center gap-1.5 shadow-xs active:scale-98 disabled:opacity-50 whitespace-nowrap"
                 title="Download 100% true-to-scale vector PDF"
               >
                 <FileText className="w-3.5 h-3.5" />
@@ -1054,7 +1313,7 @@ export default function PrintSheetStudio({
               <button
                 onClick={handleDownloadImage}
                 disabled={isRendering || isExportingImage || isPrinting || !sourceImage}
-                className="p-2.5 bg-white hover:bg-stone-50 text-stone-700 hover:text-stone-900 border border-stone-300 rounded-none text-xs font-medium transition active:scale-98 disabled:opacity-50"
+                className="p-2.5 bg-white hover:bg-stone-50 text-stone-700 hover:text-stone-900 border border-stone-300 rounded-none text-xs font-medium transition active:scale-98 disabled:opacity-50 shrink-0"
                 title="Download 300 DPI JPEG for Walmart, CVS, Walgreens photo kiosks"
               >
                 <Download className="w-3.5 h-3.5" />

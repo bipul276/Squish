@@ -72,11 +72,21 @@ export default function FormatConverter({
   };
 
   const getSourceExt = () => {
-    if (imageMeta?.name?.toLowerCase().endsWith('.png')) return 'PNG';
-    if (imageMeta?.name?.toLowerCase().endsWith('.jpg') || imageMeta?.name?.toLowerCase().endsWith('.jpeg')) return 'JPG';
-    if (imageMeta?.name?.toLowerCase().endsWith('.webp')) return 'WebP';
-    return 'PNG';
+    const mime = imageMeta?.mimeType?.toLowerCase() || '';
+    const src = sourceImage?.src?.slice(0, 40)?.toLowerCase() || '';
+    const name = imageMeta?.name?.toLowerCase() || '';
+
+    if (mime.includes('jpeg') || mime.includes('jpg') || src.startsWith('data:image/jpeg') || name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'JPG';
+    if (mime.includes('webp') || src.startsWith('data:image/webp') || name.endsWith('.webp')) return 'WebP';
+    if (mime.includes('avif') || name.endsWith('.avif')) return 'AVIF';
+    if (mime.includes('svg') || src.startsWith('data:image/svg') || name.endsWith('.svg')) return 'SVG';
+    if (mime.includes('gif') || name.endsWith('.gif')) return 'GIF';
+    if (mime.includes('png') || src.startsWith('data:image/png') || name.endsWith('.png')) return 'PNG';
+    return 'IMG';
   };
+
+  const presetFillColors = ['#ffffff', '#f7f6f2', '#1c1917'];
+  const isPresetFill = presetFillColors.includes(alphaBgColor.toLowerCase());
 
   const srcExt = getSourceExt();
   const targetExt = targetFormat === 'image/jpeg' ? 'JPG' : targetFormat === 'image/png' ? 'PNG' : 'WebP';
@@ -180,26 +190,31 @@ export default function FormatConverter({
                   { label: 'Warm Linen', hex: '#f7f6f2' },
                   { label: 'Off-Black', hex: '#1c1917' },
                   { label: 'Custom...', hex: 'custom' }
-                ].map(opt => (
-                  <button
-                    key={opt.label}
-                    onClick={() => {
-                      if (opt.hex === 'custom') {
-                        setShowColorPicker(!showColorPicker);
-                      } else {
-                        setAlphaBgColor(opt.hex);
-                        setShowColorPicker(false);
-                      }
-                    }}
-                    className={`py-1.5 px-2 border text-center text-[10px] font-medium transition rounded-none ${
-                      alphaBgColor.toLowerCase() === opt.hex.toLowerCase()
-                        ? 'bg-stone-900 text-white border-stone-900'
-                        : 'bg-white border-stone-300 text-stone-700 hover:border-stone-900'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+                ].map(opt => {
+                  const isActive = opt.hex === 'custom'
+                    ? (showColorPicker || !isPresetFill)
+                    : (!showColorPicker && alphaBgColor.toLowerCase() === opt.hex.toLowerCase());
+                  return (
+                    <button
+                      key={opt.label}
+                      onClick={() => {
+                        if (opt.hex === 'custom') {
+                          setShowColorPicker(!showColorPicker);
+                        } else {
+                          setAlphaBgColor(opt.hex);
+                          setShowColorPicker(false);
+                        }
+                      }}
+                      className={`py-1.5 px-2 border text-center text-[10px] font-medium transition rounded-none ${
+                        isActive
+                          ? 'bg-stone-900 text-white border-stone-900'
+                          : 'bg-white border-stone-300 text-stone-700 hover:border-stone-900'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
 
               {showColorPicker && (
@@ -208,6 +223,7 @@ export default function FormatConverter({
                     color={alphaBgColor}
                     onChangeColor={setAlphaBgColor}
                     sourceImage={sourceImage}
+                    title="Background Fill Color"
                   />
                 </div>
               )}
@@ -307,6 +323,8 @@ export default function FormatConverter({
               <img
                 src={convertedResult.dataUrl}
                 alt="Converted Preview"
+                draggable={false}
+                onDragStart={(e) => e.preventDefault()}
                 className="max-h-[380px] max-w-full object-contain border border-stone-300 shadow-lg"
               />
             ) : (

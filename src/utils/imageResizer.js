@@ -143,8 +143,8 @@ export function renderProcessedCanvas(image, options = {}) {
 
   if (!image) return null;
 
-  const finalW = Math.round(targetWidth * scaleMultiplier);
-  const finalH = Math.round(targetHeight * scaleMultiplier);
+  const finalW = Math.max(1, Math.round(targetWidth * scaleMultiplier));
+  const finalH = Math.max(1, Math.round(targetHeight * scaleMultiplier));
 
   const canvas = document.createElement('canvas');
   canvas.width = finalW;
@@ -153,8 +153,8 @@ export function renderProcessedCanvas(image, options = {}) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  const srcW = image.naturalWidth || image.width;
-  const srcH = image.naturalHeight || image.height;
+  const srcW = Math.max(1, image.naturalWidth || image.width || 1);
+  const srcH = Math.max(1, image.naturalHeight || image.height || 1);
 
   if (fitMode === 'stretch') {
     // ------------------------------------------------------------------------
@@ -197,19 +197,20 @@ export function renderProcessedCanvas(image, options = {}) {
     cropX = Math.max(0, Math.min(srcW - cropW, cropX));
     cropY = Math.max(0, Math.min(srcH - cropH, cropY));
 
-    // Extract crop window to offscreen canvas
+    // Extract crop window to offscreen canvas (clamped strictly inside source bounds)
+    const sw = Math.max(1, Math.min(srcW, Math.round(cropW)));
+    const sh = Math.max(1, Math.min(srcH, Math.round(cropH)));
+    const sx = Math.max(0, Math.min(srcW - sw, Math.round(cropX)));
+    const sy = Math.max(0, Math.min(srcH - sh, Math.round(cropY)));
+
     const cropCanvas = document.createElement('canvas');
-    cropCanvas.width = Math.round(cropW);
-    cropCanvas.height = Math.round(cropH);
+    cropCanvas.width = sw;
+    cropCanvas.height = sh;
     const cropCtx = cropCanvas.getContext('2d', { willReadFrequently: true });
     cropCtx.imageSmoothingEnabled = true;
     cropCtx.imageSmoothingQuality = 'high';
 
-    cropCtx.drawImage(
-      image,
-      Math.round(cropX), Math.round(cropY), Math.round(cropW), Math.round(cropH),
-      0, 0, Math.round(cropW), Math.round(cropH)
-    );
+    cropCtx.drawImage(image, sx, sy, sw, sh, 0, 0, sw, sh);
 
     // High quality stepped downscale/upscale
     const finalScaled = stepDownscale(cropCanvas, finalW, finalH);
@@ -254,9 +255,11 @@ export function renderProcessedCanvas(image, options = {}) {
       bgCtx.drawImage(image, drawCoverX, drawCoverY, drawCoverW, drawCoverH);
 
       // Now draw with Gaussian Blur & brightness filter onto main canvas
+      const blurPx = Math.round(blurAmount * scaleMultiplier);
+      const bleed = Math.max(20, Math.round(blurPx * 1.5));
       ctx.save();
-      ctx.filter = `blur(${Math.round(blurAmount * scaleMultiplier)}px) brightness(${blurBrightness})`;
-      ctx.drawImage(bgCanvas, -20, -20, finalW + 40, finalH + 40);
+      ctx.filter = `blur(${blurPx}px) brightness(${blurBrightness})`;
+      ctx.drawImage(bgCanvas, -bleed, -bleed, finalW + bleed * 2, finalH + bleed * 2);
       ctx.restore();
 
       // Subtle dark vignette/overlay to make the sharp foreground pop
@@ -266,8 +269,8 @@ export function renderProcessedCanvas(image, options = {}) {
 
     // 2. Compute Fitted Foreground Dimensions
     const scale = Math.min(finalW / srcW, finalH / srcH);
-    const fittedW = Math.round(srcW * scale);
-    const fittedH = Math.round(srcH * scale);
+    const fittedW = Math.max(1, Math.round(srcW * scale));
+    const fittedH = Math.max(1, Math.round(srcH * scale));
 
     // Alignment X
     let posX = Math.round((finalW - fittedW) / 2);
@@ -449,6 +452,7 @@ export async function convertImageFormat(source, options = {}) {
  */
 export async function compressToTargetSize(source, options = {}) {
   const {
+    mode = 'target', // 'target' | 'quality'
     targetKB = 50,
     format = 'image/jpeg',
     alphaBgColor = '#ffffff',
@@ -460,8 +464,48 @@ export async function compressToTargetSize(source, options = {}) {
   if (!source) return null;
 
   const targetBytes = targetKB * 1024;
-  const origW = source.naturalWidth || source.width;
-  const origH = source.naturalHeight || source.height;
+  const origW = Math.max(1, source.naturalWidth || source.width || 1);
+  const origH = Math.max(1, source.naturalHeight || source.height || 1);
+  const isLosslessPng = format === 'image/png';
+
+  // Direct visual quality mode: encode directly at requested initialQuality without binary search
+  if (mode === 'quality') {
+    const canvas = document.createElement('canvas');
+    canvas.width = origW;
+    canvas.height = origH;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    if (format === 'image/jpeg') {
+      ctx.fillStyle = alphaBgColor || '#ffffff';
+      ctx.fillRect(0, 0, origW, origH);
+    } else {
+      ctx.clearRect(0, 0, origW, origH);
+    }
+
+    ctx.drawImage(source, 0, 0, origW, origH);
+    applyUnsharpMask(ctx, origW, origH, 0.12);
+
+    const q = isLosslessPng ? undefined : Math.max(0.1, Math.min(1.0, initialQuality));
+    const blob = await exportCanvasToBlob(canvas, format, q);
+    if (!blob) return null;
+
+    return {
+      canvas,
+      blob,
+      dataUrl: canvas.toDataURL(format, q),
+      size: blob.size,
+      formattedSize: formatBytes(blob.size),
+      quality: isLosslessPng ? 1.0 : parseFloat(q.toFixed(2)),
+      scale: 1.0,
+      width: origW,
+      height: origH,
+      format,
+      targetKB,
+      isUnderTarget: true
+    };
+  }
 
   let currentScale = 1.0;
   let bestBlob = null;
@@ -469,10 +513,16 @@ export async function compressToTargetSize(source, options = {}) {
   let bestQuality = initialQuality;
   let bestCanvas = null;
 
-  // Outer loop: downscale resolution if quality drops below 0.35 and still exceeds target
-  for (let scaleAttempt = 0; scaleAttempt < 5; scaleAttempt++) {
-    const testW = Math.round(origW * currentScale);
-    const testH = Math.round(origH * currentScale);
+  // Track smallest overall result as fallback if target cannot be met
+  let smallestBlob = null;
+  let smallestCanvas = null;
+  let smallestQuality = 0.15;
+  let smallestScale = 1.0;
+
+  // Outer loop: step downscale resolution when lowest quality still exceeds target
+  for (let scaleAttempt = 0; scaleAttempt < 12; scaleAttempt++) {
+    const testW = Math.max(32, Math.round(origW * currentScale));
+    const testH = Math.max(32, Math.round(origH * currentScale));
 
     const canvas = document.createElement('canvas');
     canvas.width = testW;
@@ -494,44 +544,69 @@ export async function compressToTargetSize(source, options = {}) {
     // Apply micro-contrast recovery to maintain crispness at smaller dimensions
     applyUnsharpMask(ctx, testW, testH, 0.15);
 
-    // Binary search over compression quality [0.15, 0.99]
-    let lowQ = 0.15;
-    let highQ = 0.99;
-    let localBestBlob = null;
-    let localBestQ = lowQ;
+    if (isLosslessPng) {
+      // PNG is lossless and ignores the quality parameter; test once per scale
+      const blob = await exportCanvasToBlob(canvas, format);
+      if (blob && (!smallestBlob || blob.size < smallestBlob.size)) {
+        smallestBlob = blob;
+        smallestCanvas = canvas;
+        smallestQuality = 1.0;
+        smallestScale = currentScale;
+      }
+      if (blob && blob.size <= targetBytes) {
+        bestBlob = blob;
+        bestQuality = 1.0;
+        bestCanvas = canvas;
+        bestDataUrl = canvas.toDataURL(format);
+        break;
+      }
+    } else {
+      // Binary search over compression quality [0.15, 0.99]
+      let lowQ = 0.15;
+      let highQ = 0.99;
+      let localBestBlob = null;
+      let localBestQ = lowQ;
 
-    for (let iter = 0; iter < maxIterations; iter++) {
-      const midQ = (lowQ + highQ) / 2;
-      const blob = await exportCanvasToBlob(canvas, format, midQ);
+      for (let iter = 0; iter < maxIterations; iter++) {
+        const midQ = (lowQ + highQ) / 2;
+        const blob = await exportCanvasToBlob(canvas, format, midQ);
+        if (!blob) break;
 
-      if (blob.size <= targetBytes) {
-        localBestBlob = blob;
-        localBestQ = midQ;
-        // Size is within limit; try higher quality
-        lowQ = midQ;
-      } else {
-        // Size too big; need lower quality
-        highQ = midQ;
+        if (!smallestBlob || blob.size < smallestBlob.size) {
+          smallestBlob = blob;
+          smallestCanvas = canvas;
+          smallestQuality = midQ;
+          smallestScale = currentScale;
+        }
+
+        if (blob.size <= targetBytes) {
+          localBestBlob = blob;
+          localBestQ = midQ;
+          lowQ = midQ;
+        } else {
+          highQ = midQ;
+        }
+
+        if (Math.abs(highQ - lowQ) < 0.02) break;
       }
 
-      if (Math.abs(highQ - lowQ) < 0.02) break;
+      if (localBestBlob && localBestBlob.size <= targetBytes) {
+        bestBlob = localBestBlob;
+        bestQuality = localBestQ;
+        bestCanvas = canvas;
+        bestDataUrl = canvas.toDataURL(format, localBestQ);
+        break;
+      }
     }
 
-    if (localBestBlob && localBestBlob.size <= targetBytes) {
-      bestBlob = localBestBlob;
-      bestQuality = localBestQ;
-      bestCanvas = canvas;
-      bestDataUrl = canvas.toDataURL(format, localBestQ);
-      break; // Successfully found solution within target size!
-    }
-
-    // If still larger than target, and downscale is permitted, reduce dimension slightly
-    if (!allowDimensionDownscale) {
-      // Return the smallest we could get at lowest quality
-      bestBlob = await exportCanvasToBlob(canvas, format, 0.15);
-      bestQuality = 0.15;
-      bestCanvas = canvas;
-      bestDataUrl = canvas.toDataURL(format, 0.15);
+    if (!allowDimensionDownscale || (testW <= 32 && testH <= 32)) {
+      if (smallestBlob) {
+        bestBlob = smallestBlob;
+        bestCanvas = smallestCanvas;
+        bestQuality = smallestQuality;
+        currentScale = smallestScale;
+        bestDataUrl = smallestCanvas.toDataURL(format, isLosslessPng ? undefined : smallestQuality);
+      }
       break;
     }
 
@@ -539,22 +614,16 @@ export async function compressToTargetSize(source, options = {}) {
     currentScale *= 0.82;
   }
 
-  // Fallback if no solution found
-  if (!bestBlob) {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(origW * 0.5);
-    canvas.height = Math.round(origH * 0.5);
-    const ctx = canvas.getContext('2d');
-    if (format === 'image/jpeg') {
-      ctx.fillStyle = alphaBgColor || '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
-    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-    bestBlob = await exportCanvasToBlob(canvas, format, 0.3);
-    bestCanvas = canvas;
-    bestQuality = 0.3;
-    bestDataUrl = canvas.toDataURL(format, 0.3);
+  // Fallback to smallest candidate observed if target still not reached
+  if (!bestBlob && smallestBlob) {
+    bestBlob = smallestBlob;
+    bestCanvas = smallestCanvas;
+    bestQuality = smallestQuality;
+    currentScale = smallestScale;
+    bestDataUrl = smallestCanvas.toDataURL(format, isLosslessPng ? undefined : smallestQuality);
   }
+
+  if (!bestBlob) return null;
 
   return {
     canvas: bestCanvas,
@@ -562,7 +631,7 @@ export async function compressToTargetSize(source, options = {}) {
     dataUrl: bestDataUrl,
     size: bestBlob.size,
     formattedSize: formatBytes(bestBlob.size),
-    quality: parseFloat(bestQuality.toFixed(2)),
+    quality: isLosslessPng ? 1.0 : parseFloat(bestQuality.toFixed(2)),
     scale: parseFloat(currentScale.toFixed(2)),
     width: bestCanvas.width,
     height: bestCanvas.height,

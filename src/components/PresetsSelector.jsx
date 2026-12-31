@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   PRESET_CATEGORIES, 
   PRESETS 
@@ -29,31 +29,50 @@ export default function PresetsSelector({
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [aspectLocked, setAspectLocked] = useState(false);
+  const [widthDraft, setWidthDraft] = useState(String(customDimensions.width));
+  const [heightDraft, setHeightDraft] = useState(String(customDimensions.height));
+
+  useEffect(() => {
+    setWidthDraft(String(customDimensions.width));
+    setHeightDraft(String(customDimensions.height));
+  }, [customDimensions.width, customDimensions.height]);
 
   const filteredPresets = PRESETS.filter(preset => {
     const matchesCategory = selectedCategory === 'all' || preset.category === selectedCategory;
+    const q = searchQuery.toLowerCase();
     const matchesSearch = 
-      preset.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      preset.platform.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      `${preset.width}x${preset.height}`.includes(searchQuery.toLowerCase());
+      preset.name.toLowerCase().includes(q) ||
+      preset.platform.toLowerCase().includes(q) ||
+      (preset.description && preset.description.toLowerCase().includes(q)) ||
+      `${preset.width}x${preset.height}`.includes(q);
     return matchesCategory && matchesSearch;
   });
 
-  const handleCustomWidthChange = (w) => {
-    const newW = Math.max(1, parseInt(w, 10) || 1);
+  const handleCustomWidthChange = (raw) => {
+    setWidthDraft(raw);
+    const parsed = parseInt(raw, 10);
+    if (!Number.isFinite(parsed) || parsed < 1) return;
+    const newW = Math.min(16000, parsed);
     if (aspectLocked && customDimensions.width > 0) {
       const ratio = customDimensions.height / customDimensions.width;
-      onChangeCustomDimensions({ width: newW, height: Math.round(newW * ratio) });
+      const nextH = Math.max(1, Math.round(newW * ratio));
+      onChangeCustomDimensions({ width: newW, height: nextH });
+      setHeightDraft(String(nextH));
     } else {
       onChangeCustomDimensions({ ...customDimensions, width: newW });
     }
   };
 
-  const handleCustomHeightChange = (h) => {
-    const newH = Math.max(1, parseInt(h, 10) || 1);
+  const handleCustomHeightChange = (raw) => {
+    setHeightDraft(raw);
+    const parsed = parseInt(raw, 10);
+    if (!Number.isFinite(parsed) || parsed < 1) return;
+    const newH = Math.min(16000, parsed);
     if (aspectLocked && customDimensions.height > 0) {
       const ratio = customDimensions.width / customDimensions.height;
-      onChangeCustomDimensions({ width: Math.round(newH * ratio), height: newH });
+      const nextW = Math.max(1, Math.round(newH * ratio));
+      onChangeCustomDimensions({ width: nextW, height: newH });
+      setWidthDraft(String(nextW));
     } else {
       onChangeCustomDimensions({ ...customDimensions, height: newH });
     }
@@ -61,22 +80,22 @@ export default function PresetsSelector({
 
   const handleSwapCustomOrientation = () => {
     onChangeCustomDimensions({
-      width: customDimensions.height,
-      height: customDimensions.width
+      width: Math.max(1, customDimensions.height),
+      height: Math.max(1, customDimensions.width)
     });
   };
 
   const applyCustomRatio = (ratioW, ratioH) => {
-    const currentW = customDimensions.width || 1920;
-    const newH = Math.round(currentW * (ratioH / ratioW));
+    const currentW = Math.max(1, customDimensions.width || 1920);
+    const newH = Math.max(1, Math.round(currentW * (ratioH / ratioW)));
     onChangeCustomDimensions({ width: currentW, height: newH });
   };
 
   return (
     <div className="space-y-3.5 text-stone-800">
       
-      {/* Category Pills (Editorial Linen Style) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
+      {/* Category Pills (Wrap cleanly so all categories remain visible) */}
+      <div className="flex flex-wrap items-center gap-1.5 pb-1 text-xs">
         {PRESET_CATEGORIES.map(cat => (
           <button
             key={cat.id}
@@ -112,10 +131,11 @@ export default function PresetsSelector({
               </label>
               <input
                 type="number"
-                value={customDimensions.width}
+                value={widthDraft}
                 onChange={(e) => handleCustomWidthChange(e.target.value)}
-                min="100"
-                max="8000"
+                onBlur={() => setWidthDraft(String(customDimensions.width))}
+                min="1"
+                max="16000"
                 className="w-full bg-white border border-stone-400 rounded-none px-3 py-2 text-xs text-stone-900 font-mono focus:outline-hidden focus:border-stone-900 focus:ring-1 focus:ring-stone-900"
               />
             </div>
@@ -125,10 +145,11 @@ export default function PresetsSelector({
               </label>
               <input
                 type="number"
-                value={customDimensions.height}
+                value={heightDraft}
                 onChange={(e) => handleCustomHeightChange(e.target.value)}
-                min="100"
-                max="8000"
+                onBlur={() => setHeightDraft(String(customDimensions.height))}
+                min="1"
+                max="16000"
                 className="w-full bg-white border border-stone-400 rounded-none px-3 py-2 text-xs text-stone-900 font-mono focus:outline-hidden focus:border-stone-900 focus:ring-1 focus:ring-stone-900"
               />
             </div>
@@ -228,16 +249,22 @@ export default function PresetsSelector({
             </div>
           </div>
 
-          {/* Quick Jump: Multi-Copy Print Sheet for Passports & IDs */}
-          {(selectedCategory === 'id-docs' || currentPreset?.category === 'id-docs') && onOpenPrintSheet && (
+          {/* Quick Jump: Print Sheet for Passports, IDs & Photo Prints */}
+          {(selectedCategory === 'id-docs' || currentPreset?.category === 'id-docs' || selectedCategory === 'print' || currentPreset?.category === 'print') && onOpenPrintSheet && (
             <div className="p-3 bg-[#9b4d2b]/10 border border-[#9b4d2b]/30 flex items-center justify-between gap-2 animate-in fade-in duration-100">
               <div>
                 <div className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
                   <Printer className="w-3.5 h-3.5 text-[#9b4d2b]" />
-                  <span>Print Multiple Passport Copies</span>
+                  <span>
+                    {selectedCategory === 'print' || currentPreset?.category === 'print'
+                      ? 'Print True-to-Scale Photo / Sheet'
+                      : 'Print Multiple Passport Copies'}
+                  </span>
                 </div>
                 <div className="text-[10px] text-stone-600 mt-0.5">
-                  Print 6+ copies on 4×6" or A4 sheet with true-to-scale PDF & cut guides.
+                  {selectedCategory === 'print' || currentPreset?.category === 'print'
+                    ? `Send ${currentPreset?.name || '4×6" postcard'} to Print Studio for 100% scale PDF or A4 cutting layout.`
+                    : 'Print 6+ copies on 4×6" or A4 sheet with true-to-scale PDF & cut guides.'}
                 </div>
               </div>
               <button
@@ -260,6 +287,7 @@ export default function PresetsSelector({
                 <div
                   key={preset.id}
                   onClick={() => onSelectPreset(preset)}
+                  title={preset.description}
                   className={`relative p-3 rounded-none border text-left cursor-pointer transition-all flex flex-col justify-between group ${
                     isCurrent
                       ? 'bg-stone-100 border-stone-900 text-stone-900'
@@ -291,6 +319,12 @@ export default function PresetsSelector({
                       )}
                     </button>
                   </div>
+
+                  {preset.description && (preset.category === 'print' || preset.category === 'id-docs') && (
+                    <div className="text-[10px] text-stone-500 truncate mt-1">
+                      {preset.description}
+                    </div>
+                  )}
 
                   {/* Bottom: Resolution & Aspect Ratio */}
                   <div className="flex items-center justify-between text-[11px] text-stone-500 mt-2 font-mono">

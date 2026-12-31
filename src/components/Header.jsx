@@ -32,6 +32,7 @@ export default function Header({
     if (file) {
       onImageUpload(file);
     }
+    e.target.value = '';
   };
 
   // Close dropdown on outside click
@@ -46,10 +47,10 @@ export default function Header({
   }, []);
 
   const secondaryTools = [
-    { id: 'converter', label: 'PNG ⇄ JPG Converter', icon: <ArrowRightLeft className="w-3.5 h-3.5" /> },
-    { id: 'reducer', label: 'Adaptive Size Reducer', icon: <Minimize2 className="w-3.5 h-3.5" /> },
-    { id: 'multi', label: 'Multi-Device Matrix', icon: <Layers className="w-3.5 h-3.5" /> },
-    { id: 'compare', label: 'Quality Loupe Compare', icon: <SplitSquareVertical className="w-3.5 h-3.5" /> }
+    { id: 'converter', label: 'PNG ⇄ JPG Converter', shortLabel: 'Converter', icon: <ArrowRightLeft className="w-3.5 h-3.5" /> },
+    { id: 'reducer', label: 'Adaptive Size Reducer', shortLabel: 'Reducer', icon: <Minimize2 className="w-3.5 h-3.5" /> },
+    { id: 'multi', label: 'Multi-Device Matrix', shortLabel: 'Multi-Device', icon: <Layers className="w-3.5 h-3.5" /> },
+    { id: 'compare', label: 'Quality Loupe Compare', shortLabel: 'Compare', icon: <SplitSquareVertical className="w-3.5 h-3.5" /> }
   ];
 
   const activeSecondary = secondaryTools.find(t => t.id === activeView);
@@ -139,7 +140,7 @@ export default function Header({
             >
               {activeSecondary ? activeSecondary.icon : <ArrowRightLeft className="w-3.5 h-3.5" />}
               <span className="hidden sm:inline">
-                {activeSecondary ? activeSecondary.label.split(' ')[0] : 'Tools'}
+                {activeSecondary ? activeSecondary.shortLabel : 'Tools'}
               </span>
               <ChevronDown className={`w-3 h-3 transition-transform ${toolsDropdownOpen ? 'rotate-180' : ''}`} />
             </button>

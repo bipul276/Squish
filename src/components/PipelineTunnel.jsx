@@ -32,6 +32,8 @@ export default function PipelineTunnel({
   // STAGE 2: Resolution & DPI State
   const [activeWidth, setActiveWidth] = useState(413);
   const [activeHeight, setActiveHeight] = useState(531);
+  const [widthDraft, setWidthDraft] = useState('413');
+  const [heightDraft, setHeightDraft] = useState('531');
   const [_dpi, setDpi] = useState(300);
 
   // STAGE 3: Format State
@@ -40,11 +42,19 @@ export default function PipelineTunnel({
 
   // STAGE 4: Size Reduction State
   const [targetKB, setTargetKB] = useState(50);
+  const [targetKBDraft, setTargetKBDraft] = useState('50');
   const [allowDownscale, setAllowDownscale] = useState(true);
 
   // Output State
   const [tunnelResult, setTunnelResult] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
+
+  // Determine the actual output format for Stage 3/4 combination
+  const effectiveFormat = stage3Enabled
+    ? format
+    : stage4Enabled
+      ? (imageMeta?.mimeType === 'image/webp' ? 'image/webp' : 'image/jpeg')
+      : 'image/png';
 
   // Run full tunnel workflow reactively
   useEffect(() => {
@@ -58,7 +68,7 @@ export default function PipelineTunnel({
         // Stage 1 & 2: Render base canvas with framing and resolution
         const targetW = stage2Enabled ? activeWidth : (sourceImage.naturalWidth || sourceImage.width);
         const targetH = stage2Enabled ? activeHeight : (sourceImage.naturalHeight || sourceImage.height);
-        const activeFit = stage1Enabled ? fitMode : 'stretch';
+        const activeFit = stage1Enabled ? fitMode : 'pad';
 
         const stage1Canvas = renderProcessedCanvas(sourceImage, {
           targetWidth: targetW,
@@ -84,8 +94,9 @@ export default function PipelineTunnel({
         // Stage 4 (Size Reduction) takes precedence if enabled
         if (stage4Enabled) {
           const compressRes = await compressToTargetSize(stage1Canvas, {
+            mode: 'target',
             targetKB,
-            format: stage3Enabled ? format : 'image/jpeg',
+            format: effectiveFormat,
             alphaBgColor: paddingBgColor,
             allowDimensionDownscale: allowDownscale
           });
@@ -100,7 +111,7 @@ export default function PipelineTunnel({
         } else if (stage3Enabled) {
           // Format conversion only
           const convertRes = await convertImageFormat(stage1Canvas, {
-            targetFormat: format,
+            targetFormat: effectiveFormat,
             quality,
             alphaBgColor: paddingBgColor
           });
@@ -112,9 +123,9 @@ export default function PipelineTunnel({
           }
         } else {
           // Direct canvas output
-          finalBlob = await exportCanvasToBlob(stage1Canvas, 'image/png');
-          finalDataUrl = stage1Canvas.toDataURL('image/png');
-          finalSize = finalBlob.size;
+          finalBlob = await exportCanvasToBlob(stage1Canvas, effectiveFormat);
+          finalDataUrl = stage1Canvas.toDataURL(effectiveFormat);
+          finalSize = finalBlob?.size || 0;
         }
 
         if (isMounted) {
@@ -126,7 +137,7 @@ export default function PipelineTunnel({
             width: finalW,
             height: finalH,
             targetKB,
-            format: stage3Enabled ? format : 'image/png'
+            format: effectiveFormat
           });
           setIsProcessing(false);
         }
@@ -151,7 +162,7 @@ export default function PipelineTunnel({
     paddingBgColor,
     activeWidth,
     activeHeight,
-    format,
+    effectiveFormat,
     quality,
     targetKB,
     allowDownscale
@@ -160,9 +171,12 @@ export default function PipelineTunnel({
   const handleDownload = () => {
     if (!tunnelResult?.blob) return;
 
-    const ext = format === 'image/jpeg' ? 'jpg' : format === 'image/webp' ? 'webp' : 'png';
+    const outFormat = tunnelResult.format || effectiveFormat;
+    const ext = outFormat === 'image/jpeg' ? 'jpg' : outFormat === 'image/webp' ? 'webp' : 'png';
     const baseName = (imageMeta?.name || 'tunnel_processed').replace(/\.[^/.]+$/, '');
-    const filename = `${baseName}_tunnel_${activeWidth}x${activeHeight}_${tunnelResult.formattedSize.replace(/\s+/g, '')}.${ext}`;
+    const outW = tunnelResult.width || activeWidth;
+    const outH = tunnelResult.height || activeHeight;
+    const filename = `${baseName}_tunnel_${outW}x${outH}_${tunnelResult.formattedSize.replace(/\s+/g, '')}.${ext}`;
 
     const url = URL.createObjectURL(tunnelResult.blob);
     const link = document.createElement('a');
@@ -176,7 +190,7 @@ export default function PipelineTunnel({
 
   const origW = sourceImage?.naturalWidth || sourceImage?.width || 1920;
   const origH = sourceImage?.naturalHeight || sourceImage?.height || 1080;
-  const origBytes = origW * origH * 1.2;
+  const origBytes = imageMeta?.fileSizeBytes || origW * origH * 1.2;
 
   return (
     <div className="space-y-5">
@@ -355,6 +369,8 @@ export default function PipelineTunnel({
                         onClick={() => {
                           setActiveWidth(p.w);
                           setActiveHeight(p.h);
+                          setWidthDraft(String(p.w));
+                          setHeightDraft(String(p.h));
                           setDpi(p.dpi);
                         }}
                         className={`p-1.5 border text-left transition rounded-none ${
@@ -380,8 +396,17 @@ export default function PipelineTunnel({
                     </label>
                     <input
                       type="number"
-                      value={activeWidth}
-                      onChange={(e) => setActiveWidth(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                      min="1"
+                      value={widthDraft}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setWidthDraft(raw);
+                        const parsed = parseInt(raw, 10);
+                        if (Number.isFinite(parsed) && parsed >= 1) {
+                          setActiveWidth(parsed);
+                        }
+                      }}
+                      onBlur={() => setWidthDraft(String(activeWidth))}
                       className="w-full bg-white border border-stone-400 rounded-none px-3 py-1.5 text-xs text-stone-900 font-mono font-bold focus:outline-hidden focus:border-stone-900 focus:ring-1 focus:ring-stone-900"
                     />
                   </div>
@@ -391,8 +416,17 @@ export default function PipelineTunnel({
                     </label>
                     <input
                       type="number"
-                      value={activeHeight}
-                      onChange={(e) => setActiveHeight(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                      min="1"
+                      value={heightDraft}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setHeightDraft(raw);
+                        const parsed = parseInt(raw, 10);
+                        if (Number.isFinite(parsed) && parsed >= 1) {
+                          setActiveHeight(parsed);
+                        }
+                      }}
+                      onBlur={() => setHeightDraft(String(activeHeight))}
                       className="w-full bg-white border border-stone-400 rounded-none px-3 py-1.5 text-xs text-stone-900 font-mono font-bold focus:outline-hidden focus:border-stone-900 focus:ring-1 focus:ring-stone-900"
                     />
                   </div>
@@ -479,7 +513,10 @@ export default function PipelineTunnel({
                     {[20, 50, 100, 200].map(kb => (
                       <button
                         key={kb}
-                        onClick={() => setTargetKB(kb)}
+                        onClick={() => {
+                          setTargetKB(kb);
+                          setTargetKBDraft(String(kb));
+                        }}
                         className={`py-1.5 text-center text-xs border transition rounded-none font-mono ${
                           targetKB === kb
                             ? 'bg-stone-900 text-white border-stone-900 font-bold'
@@ -496,8 +533,21 @@ export default function PipelineTunnel({
                   <span className="text-[10px] text-stone-600 uppercase font-semibold">Custom:</span>
                   <input
                     type="number"
-                    value={targetKB}
-                    onChange={(e) => setTargetKB(Math.max(5, parseInt(e.target.value, 10) || 5))}
+                    value={targetKBDraft}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setTargetKBDraft(raw);
+                      const parsed = parseInt(raw, 10);
+                      if (Number.isFinite(parsed) && parsed >= 5) {
+                        setTargetKB(parsed);
+                      }
+                    }}
+                    onBlur={() => {
+                      const parsed = parseInt(targetKBDraft, 10);
+                      const clamped = Number.isFinite(parsed) ? Math.max(5, Math.min(10000, parsed)) : targetKB;
+                      setTargetKB(clamped);
+                      setTargetKBDraft(String(clamped));
+                    }}
                     min="5"
                     max="10000"
                     className="w-28 bg-white border border-stone-400 rounded-none px-2.5 py-1.5 text-xs font-mono font-bold focus:outline-hidden focus:border-stone-900 focus:ring-1 focus:ring-stone-900"
@@ -557,6 +607,8 @@ export default function PipelineTunnel({
                   <img
                     src={tunnelResult.dataUrl}
                     alt="Tunnel Processed Output"
+                    draggable={false}
+                    onDragStart={(e) => e.preventDefault()}
                     className="w-full h-full object-contain block"
                   />
                 </div>

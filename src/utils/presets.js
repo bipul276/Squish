@@ -490,7 +490,7 @@ export const PRESETS = [
   },
   {
     id: 'print-4x6',
-    name: '4" x 6" Photo (300 DPI)',
+    name: '4" × 6" Postcard Photo (300 DPI)',
     category: 'print',
     platform: 'Print',
     width: 1200,
@@ -498,7 +498,19 @@ export const PRESETS = [
     aspectRatio: '2:3',
     deviceType: 'print',
     recommendedMode: 'crop',
-    description: 'Standard photographic postcard print'
+    description: 'Standard 4 × 6 inch photographic postcard print'
+  },
+  {
+    id: 'print-5x7',
+    name: '5" × 7" Photo Print (300 DPI)',
+    category: 'print',
+    platform: 'Print',
+    width: 1500,
+    height: 2100,
+    aspectRatio: '5:7',
+    deviceType: 'print',
+    recommendedMode: 'crop',
+    description: 'Medium 5 × 7 inch framed portrait print'
   }
 ];
 

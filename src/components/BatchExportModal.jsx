@@ -88,6 +88,7 @@ export default function BatchExportModal({
       });
 
       const blob = await exportCanvasToBlob(canvas, exportFormat, exportQuality);
+      if (!blob) continue;
       const filename = `${preset.id}_${preset.width * scaleMultiplier}x${preset.height * scaleMultiplier}_${fitMode}.${ext}`;
 
       folder.file(filename, blob);

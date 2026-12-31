@@ -15,7 +15,7 @@ import SizeReducer from './components/SizeReducer';
 import PrintSheetStudio from './components/PrintSheetStudio';
 import { PRESETS } from './utils/presets';
 import { SAMPLE_IMAGES } from './utils/sampleImages';
-import { calculateFitStats } from './utils/imageResizer';
+import { calculateFitStats, formatBytes } from './utils/imageResizer';
 import { 
   Upload, 
   Monitor, 
@@ -26,7 +26,8 @@ import {
 export default function App() {
   // Image State
   const [sourceImage, setSourceImage] = useState(null);
-  const [imageMeta, setImageMeta] = useState({ name: 'Sunset Mountain Vista', size: '2.4 MB' });
+  const [imageMeta, setImageMeta] = useState({ name: 'Soul Coffee & Window Light', size: 'Original Sample', mimeType: 'image/jpeg' });
+  const [uploadError, setUploadError] = useState(null);
   const [isDragOver, setIsDragOver] = useState(false);
 
   // View Mode: 'single' | 'multi' | 'compare'
@@ -75,10 +76,17 @@ export default function App() {
   useEffect(() => {
     const defaultSample = SAMPLE_IMAGES[0];
     const dataUrl = defaultSample.getDataUrl();
+    const base64Part = dataUrl.split(',')[1] || '';
+    const sampleBytes = Math.floor((base64Part.length * 3) / 4);
     const img = new Image();
     img.onload = () => {
       setSourceImage(img);
-      setImageMeta({ name: defaultSample.title, size: 'Original Sample' });
+      setImageMeta({
+        name: defaultSample.title,
+        size: formatBytes(sampleBytes),
+        fileSizeBytes: sampleBytes,
+        mimeType: 'image/jpeg'
+      });
     };
     img.src = dataUrl;
   }, []);
@@ -94,16 +102,33 @@ export default function App() {
 
   // Handle local file upload
   const handleImageFile = useCallback((file) => {
-    if (!file || !file.type.startsWith('image/')) return;
+    if (!file) return;
+    const isImageMime = file.type?.startsWith('image/');
+    const isImageExt = /\.(png|jpe?g|webp|gif|bmp|svg|avif|ico)$/i.test(file.name || '');
+    if (!isImageMime && !isImageExt) {
+      setUploadError(`Unsupported file "${file.name}". Please upload PNG, JPEG, WebP, GIF, AVIF, or SVG.`);
+      return;
+    }
+
+    setUploadError(null);
     const reader = new FileReader();
     reader.onload = (e) => {
       const img = new Image();
       img.onload = () => {
+        if ((img.naturalWidth || img.width) <= 0 || (img.naturalHeight || img.height) <= 0) {
+          setUploadError(`Unable to decode dimensions for "${file.name}".`);
+          return;
+        }
         setSourceImage(img);
         setImageMeta({
           name: file.name,
-          size: `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+          size: formatBytes(file.size),
+          fileSizeBytes: file.size,
+          mimeType: file.type || (isImageExt ? `image/${file.name.split('.').pop().toLowerCase().replace('jpg', 'jpeg')}` : 'image/png')
         });
+      };
+      img.onerror = () => {
+        setUploadError(`Could not read "${file.name}". The file may be corrupted or unsupported by this browser.`);
       };
       img.src = e.target?.result;
     };
@@ -135,8 +160,9 @@ export default function App() {
     setSharpening('subtle');
   };
 
-  // Drag and drop handlers
+  // Drag and drop handlers (only react to external file drops, never internal DOM drags)
   const handleDragOver = (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
     setIsDragOver(true);
   };
@@ -146,9 +172,10 @@ export default function App() {
   };
 
   const handleDrop = (e) => {
-    e.preventDefault();
     setIsDragOver(false);
-    const file = e.dataTransfer.files?.[0];
+    if (!e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
     if (file) handleImageFile(file);
   };
 
@@ -187,11 +214,26 @@ export default function App() {
       {/* Main Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
         
+        {/* Upload Error Banner */}
+        {uploadError && (
+          <div className="bg-rose-50 border border-rose-300 text-rose-900 px-4 py-2.5 text-xs flex items-center justify-between">
+            <span>{uploadError}</span>
+            <button
+              type="button"
+              onClick={() => setUploadError(null)}
+              className="font-bold px-2 hover:text-black"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         {/* Analytics & Transformation Stats Bar */}
         <ImageStatsBar
           fitStats={fitStats}
           fitMode={fitMode}
           imageMeta={imageMeta}
+          activeView={activeView}
         />
 
         {/* Workspace Layout: Left Sidebar + Right Stage */}
@@ -373,7 +415,25 @@ export default function App() {
           <PixelResizer
             sourceImage={sourceImage}
             imageMeta={imageMeta}
-            onOpenPrintSheet={() => setActiveView('print')}
+            onOpenPrintSheet={(dim) => {
+              if (dim?.width && dim?.height) {
+                const d = dim.dpi || 300;
+                const wIn = (dim.width / d).toFixed(2);
+                const hIn = (dim.height / d).toFixed(2);
+                setCurrentPreset({
+                  id: 'custom',
+                  name: `Custom (${wIn}×${hIn}" @ ${d} DPI)`,
+                  category: 'print',
+                  platform: 'Print',
+                  width: dim.width,
+                  height: dim.height,
+                  dpi: d,
+                  aspectRatio: `${(dim.width / dim.height).toFixed(2)}:1`,
+                  deviceType: 'print'
+                });
+              }
+              setActiveView('print');
+            }}
             onApplyToStudio={(dim) => {
               setCustomDimensions(dim);
               setCurrentPreset({
@@ -398,7 +458,10 @@ export default function App() {
             imageMeta={imageMeta}
             currentPreset={currentPreset}
             fitMode={fitMode}
-            paddingBgColor={paddingBgColor}
+            paddingBgColor={paddingBgType === 'solid' ? paddingBgColor : '#ffffff'}
+            focalX={focalX}
+            focalY={focalY}
+            zoom={zoom}
             onSelectPreset={setCurrentPreset}
             onNavigate={setActiveView}
           />

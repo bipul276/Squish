@@ -25,7 +25,8 @@ export default function SizeReducer({
   // Reduction Mode: 'target' (Exact KB) | 'quality' (Visual Lossless Ratio)
   const [reduceMode, setReduceMode] = useState('target');
   const [targetKB, setTargetKB] = useState(50);
-  const [format, setFormat] = useState('image/jpeg'); // 'image/jpeg' | 'image/webp' | 'image/png'
+  const [targetKBDraft, setTargetKBDraft] = useState('50');
+  const [format, setFormat] = useState('image/jpeg'); // 'image/jpeg' | 'image/png' | 'image/webp'
   const [allowDownscale, setAllowDownscale] = useState(true);
   const [manualQuality, setManualQuality] = useState(0.85);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -39,10 +40,12 @@ export default function SizeReducer({
   const [compressionResult, setCompressionResult] = useState(null);
   const [isCompressing, setIsCompressing] = useState(false);
 
-  // Original size estimation
-  const origEstimatedBytes = sourceImage 
-    ? (sourceImage.naturalWidth || sourceImage.width) * (sourceImage.naturalHeight || sourceImage.height) * 1.2
-    : 1024 * 1024;
+  // Original size (actual bytes if available, else pixel heuristic)
+  const origEstimatedBytes = imageMeta?.fileSizeBytes
+    ? imageMeta.fileSizeBytes
+    : sourceImage
+      ? (sourceImage.naturalWidth || sourceImage.width) * (sourceImage.naturalHeight || sourceImage.height) * 1.2
+      : 1024 * 1024;
 
   // Run State-of-the-art compression
   useEffect(() => {
@@ -55,6 +58,7 @@ export default function SizeReducer({
       try {
         if (reduceMode === 'target') {
           const res = await compressToTargetSize(sourceImage, {
+            mode: 'target',
             targetKB: Math.max(5, targetKB),
             format,
             allowDimensionDownscale: allowDownscale
@@ -66,7 +70,8 @@ export default function SizeReducer({
         } else {
           // Manual visual quality mode
           const res = await compressToTargetSize(sourceImage, {
-            targetKB: 100000, // Large ceiling
+            mode: 'quality',
+            targetKB: 100000,
             format,
             initialQuality: manualQuality,
             allowDimensionDownscale: false
@@ -91,7 +96,7 @@ export default function SizeReducer({
   const handleSplitDrag = (e) => {
     if (!isDraggingSplit || !splitContainerRef.current) return;
     const rect = splitContainerRef.current.getBoundingClientRect();
-    const clientX = e.clientX || e.touches?.[0]?.clientX;
+    const clientX = e.clientX ?? e.touches?.[0]?.clientX;
     if (clientX === undefined) return;
     const pos = Math.max(5, Math.min(95, ((clientX - rect.left) / rect.width) * 100));
     setSplitPos(pos);
@@ -116,9 +121,14 @@ export default function SizeReducer({
 
   const originalSizeBytes = origEstimatedBytes;
   const compressedSizeBytes = compressionResult?.size || 0;
-  const reductionPercent = originalSizeBytes > 0 && compressedSizeBytes > 0
-    ? Math.max(0, Math.round(((originalSizeBytes - compressedSizeBytes) / originalSizeBytes) * 100))
+  const sizeDeltaPercent = originalSizeBytes > 0 && compressedSizeBytes > 0
+    ? Math.round(((originalSizeBytes - compressedSizeBytes) / originalSizeBytes) * 100)
     : 0;
+  const savingsLabel = compressedSizeBytes === 0
+    ? '—'
+    : sizeDeltaPercent >= 0
+      ? `-${sizeDeltaPercent}%`
+      : `+${Math.abs(sizeDeltaPercent)}%`;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -187,16 +197,29 @@ export default function SizeReducer({
                   Target File Size Limit
                 </label>
                 <div className="flex items-center gap-3">
-                  <div className="relative flex-1">
+                  <div className="flex items-center flex-1 border border-stone-400 focus-within:border-stone-900 focus-within:ring-1 focus-within:ring-stone-900 bg-white">
                     <input
                       type="number"
-                      value={targetKB}
-                      onChange={(e) => setTargetKB(Math.max(5, parseInt(e.target.value, 10) || 5))}
+                      value={targetKBDraft}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        setTargetKBDraft(raw);
+                        const parsed = parseInt(raw, 10);
+                        if (Number.isFinite(parsed) && parsed >= 5) {
+                          setTargetKB(parsed);
+                        }
+                      }}
+                      onBlur={() => {
+                        const parsed = parseInt(targetKBDraft, 10);
+                        const clamped = Number.isFinite(parsed) ? Math.max(5, Math.min(10000, parsed)) : targetKB;
+                        setTargetKB(clamped);
+                        setTargetKBDraft(String(clamped));
+                      }}
                       min="5"
                       max="10000"
-                      className="w-full bg-white border border-stone-400 rounded-none px-3.5 py-2 text-xs text-stone-900 font-mono font-bold focus:outline-hidden focus:border-stone-900 focus:ring-1 focus:ring-stone-900"
+                      className="w-full bg-transparent px-3.5 py-2 text-xs text-stone-900 font-mono font-bold focus:outline-hidden"
                     />
-                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-stone-600 font-bold">
+                    <span className="px-3 text-xs font-mono text-stone-600 font-bold border-l border-stone-200 select-none">
                       KB
                     </span>
                   </div>
@@ -215,7 +238,10 @@ export default function SizeReducer({
                   {TARGET_SIZE_PRESETS.map(p => (
                     <button
                       key={p.kb}
-                      onClick={() => setTargetKB(p.kb)}
+                      onClick={() => {
+                        setTargetKB(p.kb);
+                        setTargetKBDraft(String(p.kb));
+                      }}
                       className={`p-2 border text-left transition rounded-none ${
                         targetKB === p.kb
                           ? 'bg-stone-900 text-white border-stone-900'
@@ -359,14 +385,21 @@ export default function SizeReducer({
             <div>
               <span className="text-stone-400 block text-[9px] uppercase">SAVINGS</span>
               <span className="font-bold text-stone-900">
-                -{reductionPercent}%
+                {savingsLabel}
               </span>
             </div>
           </div>
 
           {compressionResult && (
             <div className="pt-2 border-t border-stone-100 flex items-center justify-between text-[10px] text-stone-500 font-mono">
-              <span>Quality Index: <strong>{Math.round(compressionResult.quality * 100)}%</strong></span>
+              <span>
+                Quality Index:{' '}
+                <strong>
+                  {compressionResult.format === 'image/png'
+                    ? 'Lossless (PNG)'
+                    : `${Math.round(compressionResult.quality * 100)}%`}
+                </strong>
+              </span>
               <span>Dimensions: <strong>{compressionResult.width}×{compressionResult.height} px</strong></span>
             </div>
           )}
@@ -401,11 +434,20 @@ export default function SizeReducer({
             onMouseUp={() => setIsDraggingSplit(false)}
             onTouchEnd={() => setIsDraggingSplit(false)}
             onMouseLeave={() => setIsDraggingSplit(false)}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              setIsDraggingSplit(true);
+              if (splitContainerRef.current) {
+                const rect = splitContainerRef.current.getBoundingClientRect();
+                const pos = Math.max(5, Math.min(95, ((e.clientX - rect.left) / rect.width) * 100));
+                setSplitPos(pos);
+              }
+            }}
             className="flex-1 flex items-center justify-center p-6 bg-[#f4f2ec] border border-stone-200 min-h-[420px] my-4 relative overflow-hidden select-none cursor-ew-resize"
           >
             {compressionResult?.dataUrl ? (
               <div 
-                className="max-h-[380px] max-w-full relative shadow-xl border border-stone-300 bg-black flex items-center justify-center"
+                className="max-h-[380px] max-w-full relative shadow-xl border border-stone-300 bg-white flex items-center justify-center"
                 style={{
                   aspectRatio: `${compressionResult.width} / ${compressionResult.height}`
                 }}
@@ -414,6 +456,8 @@ export default function SizeReducer({
                 <img
                   src={compressionResult.dataUrl}
                   alt="Compressed"
+                  draggable={false}
+                  onDragStart={(e) => e.preventDefault()}
                   className="w-full h-full object-contain block"
                 />
 
@@ -428,6 +472,8 @@ export default function SizeReducer({
                     <img
                       src={sourceImage.src}
                       alt="Original Source"
+                      draggable={false}
+                      onDragStart={(e) => e.preventDefault()}
                       className="w-full h-full object-contain block"
                     />
                   )}
@@ -437,7 +483,7 @@ export default function SizeReducer({
                 <div 
                   className="absolute top-0 bottom-0 w-0.5 bg-white shadow-2xl z-20 flex items-center justify-center -translate-x-1/2 cursor-ew-resize"
                   style={{ left: `${splitPos}%` }}
-                  onMouseDown={() => setIsDraggingSplit(true)}
+                  onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDraggingSplit(true); }}
                   onTouchStart={() => setIsDraggingSplit(true)}
                 >
                   <div className="w-7 h-7 rounded-none bg-white text-stone-900 border border-stone-400 shadow-md flex items-center justify-center">
@@ -446,11 +492,11 @@ export default function SizeReducer({
                 </div>
 
                 {/* Split Labels */}
-                <div className="absolute top-3 left-3 bg-white/95 px-2.5 py-1 text-[10px] font-mono text-stone-900 border border-stone-300 pointer-events-none z-10">
+                <div className="absolute top-3 left-3 bg-white/95 px-2.5 py-1 text-[10px] font-mono text-stone-900 border border-stone-300 pointer-events-none z-10 max-w-[44%] truncate">
                   ORIGINAL ({formatBytes(originalSizeBytes)})
                 </div>
 
-                <div className="absolute top-3 right-3 bg-white/95 px-2.5 py-1 text-[10px] font-mono text-stone-900 border border-stone-300 pointer-events-none z-10">
+                <div className="absolute top-3 right-3 bg-white/95 px-2.5 py-1 text-[10px] font-mono text-stone-900 border border-stone-300 pointer-events-none z-10 max-w-[44%] truncate">
                   REDUCED ({compressionResult.formattedSize})
                 </div>
               </div>
@@ -469,7 +515,9 @@ export default function SizeReducer({
           {/* Bottom Actions */}
           <div className="pt-3 border-t border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="text-[11px] text-stone-500 font-mono">
-              Net Savings: -{reductionPercent}% reduction with zero visible artifacting
+              {sizeDeltaPercent >= 0
+                ? `Net Reduction: ${sizeDeltaPercent}% smaller than original`
+                : `Size Change: ${Math.abs(sizeDeltaPercent)}% larger (${formatBytes(compressedSizeBytes)})`}
             </div>
 
             <button

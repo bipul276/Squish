@@ -90,6 +90,7 @@ export default function PreviewCanvas({
   }, [
     sourceImage,
     currentPreset,
+    effectiveFrame,
     fitMode,
     paddingBgType,
     paddingBgColor,
@@ -108,8 +109,8 @@ export default function PreviewCanvas({
     if (fitMode !== 'crop' || !canvasRef.current) return;
 
     const rect = canvasRef.current.getBoundingClientRect();
-    const clientX = e.clientX || e.touches?.[0]?.clientX;
-    const clientY = e.clientY || e.touches?.[0]?.clientY;
+    const clientX = e.clientX ?? e.touches?.[0]?.clientX;
+    const clientY = e.clientY ?? e.touches?.[0]?.clientY;
 
     if (clientX === undefined || clientY === undefined) return;
 
@@ -159,6 +160,7 @@ export default function PreviewCanvas({
     });
 
     const blob = await exportCanvasToBlob(highResCanvas, exportFormat, exportQuality);
+    if (!blob) return;
     const ext = exportFormat === 'image/png' ? 'png' : exportFormat === 'image/webp' ? 'webp' : 'jpg';
     const filename = `${currentPreset.id}_${currentPreset.width * scaleMultiplier}x${currentPreset.height * scaleMultiplier}_${fitMode}.${ext}`;
 
@@ -240,11 +242,11 @@ export default function PreviewCanvas({
         </div>
 
         {/* Action Buttons: Outlined Style */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {onOpenPrintSheet && (
             <button
               onClick={onOpenPrintSheet}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-900 rounded-none text-xs font-semibold border border-stone-400 transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-900 rounded-none text-xs font-semibold border border-stone-400 transition whitespace-nowrap shrink-0"
               title="Layout multiple copies on photo paper or PDF"
             >
               <Printer className="w-3.5 h-3.5 text-stone-800" />
@@ -254,7 +256,7 @@ export default function PreviewCanvas({
 
           <button
             onClick={handleCopyClipboard}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-stone-50 text-stone-700 hover:text-stone-900 rounded-none text-xs font-medium border border-stone-300 transition"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-stone-50 text-stone-700 hover:text-stone-900 rounded-none text-xs font-medium border border-stone-300 transition whitespace-nowrap shrink-0 min-w-[76px] justify-center"
             title="Copy to clipboard"
           >
             {copied ? <Check className="w-3.5 h-3.5 text-stone-900" /> : <Copy className="w-3.5 h-3.5 text-stone-500" />}
@@ -263,7 +265,7 @@ export default function PreviewCanvas({
 
           <button
             onClick={handleDownload}
-            className="flex items-center gap-1.5 px-4 py-1.5 bg-[#9b4d2b] hover:bg-[#833f22] text-white border border-[#9b4d2b] rounded-none text-xs font-semibold uppercase tracking-wider transition active:scale-98 shadow-xs"
+            className="flex items-center gap-1.5 px-4 py-1.5 bg-[#9b4d2b] hover:bg-[#833f22] text-white border border-[#9b4d2b] rounded-none text-xs font-semibold uppercase tracking-wider transition active:scale-98 shadow-xs whitespace-nowrap shrink-0"
             title={`Download ${currentPreset.name}`}
           >
             <Download className="w-3.5 h-3.5" />

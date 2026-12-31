@@ -71,64 +71,40 @@ export const PAPER_PRESETS = [
 
 export const PHOTO_SIZE_PRESETS = [
   {
-    id: 'passport-us',
-    name: 'US Passport / Visa (2×2")',
-    widthMm: 50.8,
-    heightMm: 50.8,
-    widthPx: 600,
-    heightPx: 600,
-    category: 'id',
-    desc: '2 x 2 in (50.8 x 50.8 mm) @ 300 DPI official US spec'
+    id: 'photo-4x6',
+    name: 'Postcard / Photo (4×6")',
+    widthMm: 101.6,
+    heightMm: 152.4,
+    widthPx: 1200,
+    heightPx: 1800,
+    unit: 'in',
+    defaultCopies: 1,
+    category: 'photo',
+    desc: '4 × 6 in (101.6 × 152.4 mm) standard photographic postcard print'
   },
   {
-    id: 'passport-schengen',
-    name: 'Schengen / EU / UK Passport (35×45mm)',
-    widthMm: 35.0,
-    heightMm: 45.0,
-    widthPx: 413,
-    heightPx: 531,
-    category: 'id',
-    desc: '35 x 45 mm @ 300 DPI biometric standard for UK, Europe, Schengen'
+    id: 'photo-5x7',
+    name: 'Medium Photo Print (5×7")',
+    widthMm: 127.0,
+    heightMm: 177.8,
+    widthPx: 1500,
+    heightPx: 2100,
+    unit: 'in',
+    defaultCopies: 1,
+    category: 'photo',
+    desc: '5 × 7 in (127 × 177.8 mm) portrait framing print'
   },
   {
-    id: 'passport-india',
-    name: 'Indian Passport / OCI (35×35mm)',
-    widthMm: 35.0,
-    heightMm: 35.0,
-    widthPx: 413,
-    heightPx: 413,
-    category: 'id',
-    desc: '35 x 35 mm (1.38 x 1.38 in) @ 300 DPI'
-  },
-  {
-    id: 'passport-canada',
-    name: 'Canada Passport (50×70mm)',
-    widthMm: 50.0,
-    heightMm: 70.0,
-    widthPx: 591,
-    heightPx: 827,
-    category: 'id',
-    desc: '50 x 70 mm official Canadian consulate requirement'
-  },
-  {
-    id: 'visa-china',
-    name: 'China Visa Photo (33×48mm)',
-    widthMm: 33.0,
-    heightMm: 48.0,
-    widthPx: 390,
-    heightPx: 567,
-    category: 'id',
-    desc: '33 x 48 mm Chinese visa standard'
-  },
-  {
-    id: 'visa-japan',
-    name: 'Japan Visa / Residence (30×40mm)',
-    widthMm: 30.0,
-    heightMm: 40.0,
-    widthPx: 354,
-    heightPx: 472,
-    category: 'id',
-    desc: '30 x 40 mm official Japanese immigration spec'
+    id: 'photo-3x5',
+    name: 'Classic Photo (3.5×5")',
+    widthMm: 88.9,
+    heightMm: 127.0,
+    widthPx: 1050,
+    heightPx: 1500,
+    unit: 'in',
+    defaultCopies: 1,
+    category: 'photo',
+    desc: '3.5 × 5 in (88.9 × 127 mm) classic snapshot print'
   },
   {
     id: 'photo-wallet',
@@ -137,8 +113,94 @@ export const PHOTO_SIZE_PRESETS = [
     heightMm: 88.9,
     widthPx: 750,
     heightPx: 1050,
+    unit: 'in',
+    defaultCopies: 4,
     category: 'photo',
-    desc: '2.5 x 3.5 in keepsake pocket photo'
+    desc: '2.5 × 3.5 in keepsake pocket photo'
+  },
+  {
+    id: 'passport-us',
+    name: 'US Passport / Visa (2×2")',
+    widthMm: 50.8,
+    heightMm: 50.8,
+    widthPx: 600,
+    heightPx: 600,
+    unit: 'in',
+    defaultCopies: 6,
+    category: 'id',
+    desc: '2 × 2 in (50.8 × 50.8 mm) @ 300 DPI official US spec'
+  },
+  {
+    id: 'passport-schengen',
+    name: 'Schengen / EU / UK Passport (35×45mm)',
+    widthMm: 35.0,
+    heightMm: 45.0,
+    widthPx: 413,
+    heightPx: 531,
+    unit: 'mm',
+    defaultCopies: 6,
+    category: 'id',
+    desc: '35 × 45 mm @ 300 DPI biometric standard for UK, Europe, Schengen'
+  },
+  {
+    id: 'passport-india',
+    name: 'Indian Passport / OCI (35×35mm)',
+    widthMm: 35.0,
+    heightMm: 35.0,
+    widthPx: 413,
+    heightPx: 413,
+    unit: 'mm',
+    defaultCopies: 6,
+    category: 'id',
+    desc: '35 × 35 mm (1.38 × 1.38 in) @ 300 DPI'
+  },
+  {
+    id: 'passport-canada',
+    name: 'Canada Passport (50×70mm)',
+    widthMm: 50.0,
+    heightMm: 70.0,
+    widthPx: 591,
+    heightPx: 827,
+    unit: 'mm',
+    defaultCopies: 4,
+    category: 'id',
+    desc: '50 × 70 mm official Canadian consulate requirement'
+  },
+  {
+    id: 'visa-china',
+    name: 'China Visa Photo (33×48mm)',
+    widthMm: 33.0,
+    heightMm: 48.0,
+    widthPx: 390,
+    heightPx: 567,
+    unit: 'mm',
+    defaultCopies: 6,
+    category: 'id',
+    desc: '33 × 48 mm Chinese visa standard'
+  },
+  {
+    id: 'visa-japan',
+    name: 'Japan Visa / Residence (30×40mm)',
+    widthMm: 30.0,
+    heightMm: 40.0,
+    widthPx: 354,
+    heightPx: 472,
+    unit: 'mm',
+    defaultCopies: 6,
+    category: 'id',
+    desc: '30 × 40 mm official Japanese immigration spec'
+  },
+  {
+    id: 'id-cr80',
+    name: 'ID Card / License (CR80)',
+    widthMm: 85.6,
+    heightMm: 53.98,
+    widthPx: 1011,
+    heightPx: 638,
+    unit: 'mm',
+    defaultCopies: 2,
+    category: 'id',
+    desc: '85.6 × 53.98 mm standard credit-card ID size'
   },
   {
     id: 'photo-stamp',
@@ -147,8 +209,10 @@ export const PHOTO_SIZE_PRESETS = [
     heightMm: 30.0,
     widthPx: 295,
     heightPx: 354,
+    unit: 'mm',
+    defaultCopies: 6,
     category: 'id',
-    desc: '25 x 30 mm miniature stamp photo'
+    desc: '25 × 30 mm miniature stamp photo'
   },
   {
     id: 'custom',
@@ -157,6 +221,8 @@ export const PHOTO_SIZE_PRESETS = [
     heightMm: 50.8,
     widthPx: 600,
     heightPx: 600,
+    unit: 'mm',
+    defaultCopies: 1,
     category: 'custom',
     desc: 'Custom width and height in mm or inches'
   }
@@ -173,7 +239,7 @@ export function mmToPixels(mm, dpi = 300) {
  * Convert inches to millimeters
  */
 export function inToMm(inches) {
-  return inches * 25.4;
+  return Number((inches * 25.4).toFixed(4));
 }
 
 /**
@@ -190,6 +256,21 @@ export function calculateSheetLayout({
   copiesRequested = 6,
   alignment = 'top-left' // 'top-left' (default - preserves unused paper) | 'top-center' | 'center'
 }) {
+  const safePhotoW = Math.max(1, photoWidthMm || 1);
+  const safePhotoH = Math.max(1, photoHeightMm || 1);
+  const EPS = 0.01;
+
+  function testFit(sheetW, sheetH, w, h, m, g) {
+    // Allow full-sheet or near-edge photos (e.g. 4x6" photo on 4x6" paper) to fit cleanly by reducing margin only as needed
+    const effMX = w <= sheetW + EPS ? Math.min(m, Math.max(0, (sheetW - w) / 2)) : 0;
+    const effMY = h <= sheetH + EPS ? Math.min(m, Math.max(0, (sheetH - h) / 2)) : 0;
+    const availW = Math.max(0, sheetW - 2 * effMX) + EPS;
+    const availH = Math.max(0, sheetH - 2 * effMY) + EPS;
+    const cols = w <= sheetW + EPS ? Math.max(0, Math.floor((availW + g) / (w + g))) : 0;
+    const rows = h <= sheetH + EPS ? Math.max(0, Math.floor((availH + g) / (h + g))) : 0;
+    return { cols, rows, maxCapacity: cols * rows, effMX, effMY };
+  }
+
   // Determine effective paper dimensions based on orientation
   let pW = paperWidthMm;
   let pH = paperHeightMm;
@@ -201,40 +282,51 @@ export function calculateSheetLayout({
     pW = paperHeightMm;
     pH = paperWidthMm;
   } else if (orientation === 'auto') {
-    // Test both orientations to see which holds more or fits requested copies better
-    const fitPortrait = testFit(Math.min(pW, pH), Math.max(pW, pH), photoWidthMm, photoHeightMm, marginMm, gapMm);
-    const fitLandscape = testFit(Math.max(pW, pH), Math.min(pW, pH), photoWidthMm, photoHeightMm, marginMm, gapMm);
+    const portraitW = Math.min(paperWidthMm, paperHeightMm);
+    const portraitH = Math.max(paperWidthMm, paperHeightMm);
+    const landscapeW = portraitH;
+    const landscapeH = portraitW;
 
-    if (fitLandscape.maxCapacity >= fitPortrait.maxCapacity) {
-      pW = Math.max(paperWidthMm, paperHeightMm);
-      pH = Math.min(paperWidthMm, paperHeightMm);
+    const fitPortrait = testFit(portraitW, portraitH, safePhotoW, safePhotoH, marginMm, gapMm);
+    const fitLandscape = testFit(landscapeW, landscapeH, safePhotoW, safePhotoH, marginMm, gapMm);
+
+    const photoIsLandscape = safePhotoW > safePhotoH + EPS;
+    const photoIsPortrait = safePhotoH > safePhotoW + EPS;
+
+    if (fitLandscape.maxCapacity > fitPortrait.maxCapacity) {
+      pW = landscapeW;
+      pH = landscapeH;
+    } else if (fitPortrait.maxCapacity > fitLandscape.maxCapacity) {
+      pW = portraitW;
+      pH = portraitH;
+    } else if (photoIsPortrait) {
+      pW = portraitW;
+      pH = portraitH;
+    } else if (photoIsLandscape) {
+      pW = landscapeW;
+      pH = landscapeH;
     } else {
-      pW = Math.min(paperWidthMm, paperHeightMm);
-      pH = Math.max(paperWidthMm, paperHeightMm);
+      pW = landscapeW;
+      pH = landscapeH;
     }
   }
 
-  function testFit(sheetW, sheetH, w, h, m, g) {
-    const availW = Math.max(0, sheetW - 2 * m);
-    const availH = Math.max(0, sheetH - 2 * m);
-    const cols = Math.max(0, Math.floor((availW + g) / (w + g)));
-    const rows = Math.max(0, Math.floor((availH + g) / (h + g)));
-    return { cols, rows, maxCapacity: cols * rows };
-  }
+  const fitResult = testFit(pW, pH, safePhotoW, safePhotoH, marginMm, gapMm);
+  const effMarginX = fitResult.effMX;
+  const effMarginY = fitResult.effMY;
+  const isOverflowing = safePhotoW > pW + EPS || safePhotoH > pH + EPS;
+  const isBorderlessAdjusted = !isOverflowing && (effMarginX < marginMm - EPS || effMarginY < marginMm - EPS);
 
-  const availW = Math.max(0, pW - 2 * marginMm);
-  const availH = Math.max(0, pH - 2 * marginMm);
-
-  const maxCols = Math.max(0, Math.floor((availW + gapMm) / (photoWidthMm + gapMm)));
-  const maxRows = Math.max(0, Math.floor((availH + gapMm) / (photoHeightMm + gapMm)));
-  const maxCapacity = maxCols * maxRows;
+  const maxCols = Math.max(1, fitResult.cols);
+  const maxRows = Math.max(1, fitResult.rows);
+  const maxCapacity = Math.max(1, fitResult.maxCapacity);
 
   // Actual copies to place on this sheet (clamped to maxCapacity)
-  const actualCopies = Math.max(1, Math.min(copiesRequested, Math.max(1, maxCapacity)));
+  const actualCopies = Math.max(1, Math.min(copiesRequested, maxCapacity));
 
   // Determine optimal columns & rows for the requested count
   let cols = maxCols;
-  let rows = Math.ceil(actualCopies / Math.max(1, cols));
+  let rows = Math.ceil(actualCopies / cols);
 
   // If we can arrange in fewer columns for a more square/compact layout
   if (rows === 1) {
@@ -253,24 +345,28 @@ export function calculateSheetLayout({
   }
 
   // Calculate grid position based on alignment
-  const occupiedWidth = cols * photoWidthMm + Math.max(0, cols - 1) * gapMm;
-  const occupiedHeight = rows * photoHeightMm + Math.max(0, rows - 1) * gapMm;
+  const occupiedWidth = cols * safePhotoW + Math.max(0, cols - 1) * gapMm;
+  const occupiedHeight = rows * safePhotoH + Math.max(0, rows - 1) * gapMm;
 
-  let startX = marginMm;
-  let startY = marginMm;
+  let startX = effMarginX;
+  let startY = effMarginY;
 
-  if (alignment === 'center') {
-    // Dead Center
-    startX = Math.max(marginMm, (pW - occupiedWidth) / 2);
-    startY = Math.max(marginMm, (pH - occupiedHeight) / 2);
+  if (alignment === 'center' || isOverflowing) {
+    // Dead Center (or centered if overflowing)
+    startX = (pW - occupiedWidth) / 2;
+    startY = (pH - occupiedHeight) / 2;
+    if (!isOverflowing) {
+      startX = Math.max(effMarginX, startX);
+      startY = Math.max(effMarginY, startY);
+    }
   } else if (alignment === 'top-center') {
     // Centered horizontally, anchored to top margin
-    startX = Math.max(marginMm, (pW - occupiedWidth) / 2);
-    startY = marginMm;
+    startX = Math.max(effMarginX, (pW - occupiedWidth) / 2);
+    startY = effMarginY;
   } else {
     // 'top-left' (Standard: anchors to top-left margin, preserving the remainder of the sheet)
-    startX = marginMm;
-    startY = marginMm;
+    startX = effMarginX;
+    startY = effMarginY;
   }
 
   // Generate slots coordinates
@@ -278,16 +374,16 @@ export function calculateSheetLayout({
   for (let i = 0; i < actualCopies; i++) {
     const r = Math.floor(i / cols);
     const c = i % cols;
-    const x = startX + c * (photoWidthMm + gapMm);
-    const y = startY + r * (photoHeightMm + gapMm);
+    const x = startX + c * (safePhotoW + gapMm);
+    const y = startY + r * (safePhotoH + gapMm);
     slots.push({
       index: i,
       row: r,
       col: c,
       xMm: x,
       yMm: y,
-      widthMm: photoWidthMm,
-      heightMm: photoHeightMm
+      widthMm: safePhotoW,
+      heightMm: safePhotoH
     });
   }
 
@@ -296,8 +392,8 @@ export function calculateSheetLayout({
     paperHeightMm: pH,
     effectiveOrientation: pW >= pH ? 'landscape' : 'portrait',
     alignment,
-    maxCols,
-    maxRows,
+    maxCols: fitResult.cols > 0 ? fitResult.cols : 1,
+    maxRows: fitResult.rows > 0 ? fitResult.rows : 1,
     maxCapacity,
     actualCopies,
     cols,
@@ -307,6 +403,10 @@ export function calculateSheetLayout({
     startX,
     startY,
     marginMm,
+    effectiveMarginX: effMarginX,
+    effectiveMarginY: effMarginY,
+    isBorderlessAdjusted,
+    isOverflowing,
     gapMm,
     slots
   };
@@ -326,6 +426,7 @@ export async function renderSheetToCanvas({
     sharpening = 'subtle',
     focalX = 0.5,
     focalY = 0.5,
+    zoom = 1.0,
     cutGuides = 'dashed', // 'dashed' | 'corner' | 'border' | 'none'
     showPhotoBorder = true,
     dpi = 300
@@ -356,7 +457,8 @@ export async function renderSheetToCanvas({
     paddingBgColor,
     sharpening,
     focalX,
-    focalY
+    focalY,
+    zoom
   });
 
   // 2. Draw each photo tile onto the sheet
@@ -502,6 +604,7 @@ export async function generatePrintSheetPDF({
     sharpening = 'subtle',
     focalX = 0.5,
     focalY = 0.5,
+    zoom = 1.0,
     cutGuides = 'dashed',
     showPhotoBorder = true,
     photoPresetName = 'Passport Photo'
@@ -527,7 +630,8 @@ export async function generatePrintSheetPDF({
     paddingBgColor,
     sharpening,
     focalX,
-    focalY
+    focalY,
+    zoom
   });
 
   // Export to high-quality JPEG data URL
@@ -628,16 +732,21 @@ export async function generatePrintSheetPDF({
     });
   }
 
-  // Header / Footer tiny watermark note outside margin (if space permits)
-  doc.setFontSize(6);
-  doc.setTextColor(168, 162, 158);
-  const textY = layout.startY > 6 ? 3.5 : layout.paperHeightMm - 2.5;
-  doc.text(
-    `Squish Print Studio • ${layout.actualCopies}x ${photoPresetName} (${layout.slots[0]?.widthMm}×${layout.slots[0]?.heightMm} mm) • 100% True Scale (Do Not Scale / Fit to Page)`,
-    layout.paperWidthMm / 2,
-    textY,
-    { align: 'center' }
-  );
+  // Header / Footer tiny watermark note outside margin (only if unobstructed white margin exists)
+  const bottomMarginSpace = layout.paperHeightMm - (layout.startY + layout.occupiedHeight);
+  if (layout.startY > 6 || bottomMarginSpace >= 5) {
+    doc.setFontSize(6);
+    doc.setTextColor(168, 162, 158);
+    const textY = layout.startY > 6 ? 3.5 : layout.paperHeightMm - 2.5;
+    const wDisplay = Number((layout.slots[0]?.widthMm || 0).toFixed(1));
+    const hDisplay = Number((layout.slots[0]?.heightMm || 0).toFixed(1));
+    doc.text(
+      `Squish Print Studio • ${layout.actualCopies}x ${photoPresetName} (${wDisplay}×${hDisplay} mm) • 100% True Scale (Do Not Scale / Fit to Page)`,
+      layout.paperWidthMm / 2,
+      textY,
+      { align: 'center' }
+    );
+  }
 
   return doc;
 }

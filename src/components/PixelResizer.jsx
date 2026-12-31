@@ -61,18 +61,28 @@ export default function PixelResizer({
   }, [sourceImage]);
 
   // Convert pixels to current unit display
-  const getDisplayValue = (pixels) => {
-    if (unit === 'px') return pixels;
+  const getDisplayValue = (pixels, isWidth = true) => {
+    if (unit === 'px') return String(pixels);
     if (unit === 'in') return (pixels / dpi).toFixed(2);
     if (unit === 'mm') return ((pixels / dpi) * 25.4).toFixed(1);
     if (unit === 'cm') return ((pixels / dpi) * 2.54).toFixed(2);
-    if (unit === 'percent') return Math.round((pixels / (pixels === pixelW ? origW : origH)) * 100);
-    return pixels;
+    if (unit === 'percent') return String(Math.round((pixels / (isWidth ? origW : origH)) * 100));
+    return String(pixels);
   };
+
+  const [widthDraft, setWidthDraft] = useState(() => String(origW));
+  const [heightDraft, setHeightDraft] = useState(() => String(origH));
+
+  useEffect(() => {
+    setWidthDraft(getDisplayValue(pixelW, true));
+    setHeightDraft(getDisplayValue(pixelH, false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pixelW, pixelH, unit, dpi, origW, origH]);
 
   // Convert input value in current unit to pixels
   const parseInputToPixels = (val, isWidth = true) => {
-    const num = parseFloat(val) || 1;
+    const num = parseFloat(val);
+    if (!Number.isFinite(num) || num <= 0) return null;
     if (unit === 'px') return Math.max(1, Math.round(num));
     if (unit === 'in') return Math.max(1, Math.round(num * dpi));
     if (unit === 'mm') return Math.max(1, Math.round((num / 25.4) * dpi));
@@ -85,20 +95,26 @@ export default function PixelResizer({
   };
 
   // Handle Width change
-  const handleWidthChange = (val) => {
-    const newW = parseInputToPixels(val, true);
+  const handleWidthChange = (raw) => {
+    setWidthDraft(raw);
+    const newW = parseInputToPixels(raw, true);
+    if (!newW) return;
     setPixelW(newW);
     if (aspectLocked && aspectRatio > 0) {
-      setPixelH(Math.max(1, Math.round(newW / aspectRatio)));
+      const nextH = Math.max(1, Math.round(newW / aspectRatio));
+      setPixelH(nextH);
     }
   };
 
   // Handle Height change
-  const handleHeightChange = (val) => {
-    const newH = parseInputToPixels(val, false);
+  const handleHeightChange = (raw) => {
+    setHeightDraft(raw);
+    const newH = parseInputToPixels(raw, false);
+    if (!newH) return;
     setPixelH(newH);
     if (aspectLocked && aspectRatio > 0) {
-      setPixelW(Math.max(1, Math.round(newH * aspectRatio)));
+      const nextW = Math.max(1, Math.round(newH * aspectRatio));
+      setPixelW(nextW);
     }
   };
 
@@ -167,6 +183,7 @@ export default function PixelResizer({
     });
 
     const blob = await exportCanvasToBlob(rendered, exportFormat, quality);
+    if (!blob) return;
     const ext = exportFormat === 'image/png' ? 'png' : exportFormat === 'image/webp' ? 'webp' : 'jpg';
     const baseName = (imageMeta?.name || 'resized').replace(/\.[^/.]+$/, '');
     const filename = `${baseName}_${pixelW}x${pixelH}_${dpi}dpi.${ext}`;
@@ -252,9 +269,10 @@ export default function PixelResizer({
                 </div>
                 <input
                   type="number"
-                  value={getDisplayValue(pixelW)}
+                  value={widthDraft}
                   onChange={(e) => handleWidthChange(e.target.value)}
-                  min="1"
+                  onBlur={() => setWidthDraft(getDisplayValue(pixelW, true))}
+                  min="0.01"
                   step={unit === 'px' || unit === 'percent' ? '1' : '0.1'}
                   className="w-full bg-white border border-stone-400 focus:border-stone-900 rounded-none px-3.5 py-2.5 text-xs text-stone-900 font-mono font-bold focus:outline-hidden focus:ring-1 focus:ring-stone-900 shadow-2xs"
                 />
@@ -271,9 +289,10 @@ export default function PixelResizer({
                 </div>
                 <input
                   type="number"
-                  value={getDisplayValue(pixelH)}
+                  value={heightDraft}
                   onChange={(e) => handleHeightChange(e.target.value)}
-                  min="1"
+                  onBlur={() => setHeightDraft(getDisplayValue(pixelH, false))}
+                  min="0.01"
                   step={unit === 'px' || unit === 'percent' ? '1' : '0.1'}
                   className="w-full bg-white border border-stone-400 focus:border-stone-900 rounded-none px-3.5 py-2.5 text-xs text-stone-900 font-mono font-bold focus:outline-hidden focus:ring-1 focus:ring-stone-900 shadow-2xs"
                 />
@@ -337,9 +356,9 @@ export default function PixelResizer({
               {onOpenPrintSheet && (
                 <button
                   type="button"
-                  onClick={onOpenPrintSheet}
+                  onClick={() => onOpenPrintSheet({ width: pixelW, height: pixelH, dpi })}
                   className="text-[10px] font-bold text-[#9b4d2b] hover:text-[#833f22] flex items-center gap-1 transition uppercase"
-                  title="Layout multiple copies on 4x6 or A4 sheet and export to PDF"
+                  title="Layout this size on 4x6 or A4 sheet and export to PDF"
                 >
                   <Printer className="w-3 h-3" />
                   <span>Print Multi-Copy Sheet →</span>
@@ -348,6 +367,8 @@ export default function PixelResizer({
             </div>
             <div className="grid grid-cols-2 gap-2">
               {[
+                { label: 'Postcard (4×6")', w: 1200, h: 1800, dpi: 300, sub: '4×6 in' },
+                { label: 'Photo Print (5×7")', w: 1500, h: 2100, dpi: 300, sub: '5×7 in' },
                 { label: 'US Passport (2×2")', w: 600, h: 600, dpi: 300, sub: '51×51 mm' },
                 { label: 'EU/UK Passport (35×45mm)', w: 413, h: 531, dpi: 300, sub: '35×45 mm' },
                 { label: 'India Passport (35×35mm)', w: 413, h: 413, dpi: 300, sub: '35×35 mm' },
@@ -581,9 +602,9 @@ export default function PixelResizer({
               {onOpenPrintSheet && (
                 <button
                   type="button"
-                  onClick={onOpenPrintSheet}
+                  onClick={() => onOpenPrintSheet({ width: pixelW, height: pixelH, dpi })}
                   className="px-3.5 py-2 border border-stone-400 hover:border-stone-900 bg-white hover:bg-stone-50 text-stone-800 text-xs font-semibold tracking-wider uppercase transition rounded-none flex items-center gap-1.5"
-                  title="Create multi-copy print sheet for 4x6 or A4 photo paper"
+                  title="Create print sheet for 4x6 or A4 photo paper"
                 >
                   <Printer className="w-3.5 h-3.5 text-stone-600" />
                   <span className="hidden sm:inline">Print Sheet</span>

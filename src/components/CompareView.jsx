@@ -59,6 +59,7 @@ export default function CompareView({
   }, [
     sourceImage,
     currentPreset,
+    viewMode,
     fitMode,
     paddingBgType,
     paddingBgColor,
@@ -76,7 +77,7 @@ export default function CompareView({
   const handleSliderMove = (e) => {
     if (!isDragging || !containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
-    const clientX = e.clientX || e.touches?.[0]?.clientX;
+    const clientX = e.clientX ?? e.touches?.[0]?.clientX;
     if (clientX === undefined) return;
     const pos = Math.max(5, Math.min(95, ((clientX - rect.left) / rect.width) * 100));
     setSliderPos(pos);
@@ -128,11 +129,22 @@ export default function CompareView({
           onMouseUp={() => setIsDragging(false)}
           onTouchEnd={() => setIsDragging(false)}
           onMouseLeave={() => setIsDragging(false)}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+            if (containerRef.current) {
+              const rect = containerRef.current.getBoundingClientRect();
+              const clientX = e.clientX;
+              if (clientX !== undefined) {
+                setSliderPos(Math.max(5, Math.min(95, ((clientX - rect.left) / rect.width) * 100)));
+              }
+            }
+          }}
           className="relative min-h-[500px] max-h-[70vh] bg-[#f4f2ec] rounded-none border border-stone-300 overflow-hidden flex items-center justify-center p-6 select-none cursor-ew-resize"
         >
           {/* Aspect Ratio Container */}
           <div 
-            className="relative overflow-hidden rounded-none shadow-xl bg-black max-w-full max-h-full flex items-center justify-center"
+            className="relative overflow-hidden rounded-none shadow-xl bg-white max-w-full max-h-full flex items-center justify-center"
             style={{
               aspectRatio: `${currentPreset.width} / ${currentPreset.height}`,
               maxHeight: '60vh',
@@ -144,7 +156,7 @@ export default function CompareView({
 
             {/* Layer 2: Original Image (Clipped Left by slider) */}
             <div 
-              className="absolute inset-0 overflow-hidden pointer-events-none"
+              className="absolute inset-0 overflow-hidden pointer-events-none bg-[#f4f2ec]"
               style={{
                 clipPath: `polygon(0% 0%, ${sliderPos}% 0%, ${sliderPos}% 100%, 0% 100%)`
               }}
@@ -153,7 +165,16 @@ export default function CompareView({
                 <img
                   src={sourceImage.src}
                   alt="Original Unscaled"
-                  className="w-full h-full object-cover block"
+                  draggable={false}
+                  onDragStart={(e) => e.preventDefault()}
+                  className={`w-full h-full block ${fitMode === 'pad' ? 'object-contain' : 'object-cover'}`}
+                  style={
+                    fitMode === 'crop'
+                      ? { objectPosition: `${focalX * 100}% ${focalY * 100}%` }
+                      : fitMode === 'stretch'
+                        ? { objectFit: 'fill' }
+                        : undefined
+                  }
                 />
               )}
             </div>
@@ -162,7 +183,7 @@ export default function CompareView({
             <div 
               className="absolute top-0 bottom-0 w-0.5 bg-white shadow-2xl z-20 flex items-center justify-center -translate-x-1/2 cursor-ew-resize"
               style={{ left: `${sliderPos}%` }}
-              onMouseDown={() => setIsDragging(true)}
+              onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); }}
               onTouchStart={() => setIsDragging(true)}
             >
               <div className="w-7 h-7 rounded-none bg-white text-stone-900 border border-stone-400 shadow-md flex items-center justify-center">
@@ -171,12 +192,12 @@ export default function CompareView({
             </div>
 
             {/* Editorial Labels */}
-            <div className="absolute top-3 left-3 bg-white/95 px-2.5 py-1 rounded-none text-[10px] font-mono text-stone-900 border border-stone-300 pointer-events-none z-10">
-              ORIGINAL: {fitStats?.srcDimensions}
+            <div className="absolute top-2.5 left-2.5 bg-white/95 px-2 py-0.5 rounded-none text-[9px] font-mono text-stone-900 border border-stone-300 pointer-events-none z-10 max-w-[44%] truncate">
+              ORIG: {fitStats?.srcDimensions}
             </div>
 
-            <div className="absolute top-3 right-3 bg-white/95 px-2.5 py-1 rounded-none text-[10px] font-mono text-stone-900 border border-stone-300 pointer-events-none z-10">
-              RESIZED: {fitStats?.targetDimensions}
+            <div className="absolute top-2.5 right-2.5 bg-white/95 px-2 py-0.5 rounded-none text-[9px] font-mono text-stone-900 border border-stone-300 pointer-events-none z-10 max-w-[44%] truncate">
+              OUT: {fitStats?.targetDimensions}
             </div>
           </div>
         </div>
@@ -193,6 +214,8 @@ export default function CompareView({
                 <img
                   src={sourceImage.src}
                   alt="Original"
+                  draggable={false}
+                  onDragStart={(e) => e.preventDefault()}
                   className="max-h-[340px] max-w-full object-contain rounded-none"
                 />
               )}
